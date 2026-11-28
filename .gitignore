@@ -1,0 +1,14 @@
+.env
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+backend/storage/evidence/*
+backend/storage/reports/*
+backend/storage/temporary/*
+!backend/storage/**/.gitkeep
+ai-service/trained-models/*
+ai-service/datasets/*
+!ai-service/**/.gitkeep
+.vscode/
