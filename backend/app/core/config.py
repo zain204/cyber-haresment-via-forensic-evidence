@@ -14,7 +14,27 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     ENCRYPTION_KEY: str
 
+    MAX_FAILED_LOGINS: int = 5
+    LOCKOUT_MINUTES: int = 15
+
+    MAX_UPLOAD_MB: int = 25
+
+    # Parsing limits and defaults
+    CHAT_TIMEZONE: str = "Asia/Karachi"
+    MAX_CHAT_MESSAGES: int = 50000
+    MAX_ZIP_UNCOMPRESSED_MB: int = 20
+    MAX_ZIP_ENTRIES: int = 200
+
+    # AI service
     AI_SERVICE_URL: str = "http://localhost:8001"
+    AI_SERVICE_API_KEY: str | None = None
+    AI_SERVICE_TIMEOUT_SECONDS: float = 60.0
+    MAX_ANALYSIS_CHARS: int = 20000
+
+    ADMIN_EMAIL: str | None = None
+    ADMIN_PASSWORD: str | None = None
+    ADMIN_FULL_NAME: str = "System Admin"
+
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

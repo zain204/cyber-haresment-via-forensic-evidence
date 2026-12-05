@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.constants import (
@@ -54,6 +55,9 @@ class Evidence(UUIDMixin, TimestampMixin, Base):
         IntegrityStatus, default=IntegrityStatus.UNVERIFIED
     )
     last_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Result of the parsing step (summary, header analysis, image metadata)
+    parsed_metadata: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
     case: Mapped["Case"] = relationship(back_populates="evidence_items")
     messages: Mapped[list["ExtractedMessage"]] = relationship(

@@ -11,3 +11,5 @@ bcrypt
 cryptography
 httpx
 python-dotenv
+pillow
+tzdata
