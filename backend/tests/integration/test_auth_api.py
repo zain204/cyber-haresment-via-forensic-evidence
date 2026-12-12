@@ -82,7 +82,7 @@ def test_refresh_token_can_be_used_only_once(client, complainant):
     new = response.json()
     assert new["refresh_token"] != old["refresh_token"]
     assert client.post(REFRESH, json={"refresh_token": old["refresh_token"]}).status_code == 401
-    assert client.post(REFRESH, json={"refresh_token": new["refresh_token"]}).status_code == 200
+    assert client.post(REFRESH, json={"refresh_token": new["refresh_token"]}).status_code == 401
 
 
 def test_logout_revokes_the_refresh_token(client, complainant):

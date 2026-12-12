@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from typing import Annotated
 
 import jwt
@@ -10,7 +11,7 @@ from app.core.constants import UserRole
 from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.models.user import User
-from app.repositories import user_repository
+from app.repositories import auth_repository, user_repository
 from app.schemas.common import RequestContext
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
@@ -34,11 +35,14 @@ def get_current_user(
         if payload.get("type") != "access":
             raise _unauthorized()
         user_id = uuid.UUID(payload["sub"])
-    except (jwt.InvalidTokenError, KeyError, ValueError):
+        session_id = uuid.UUID(payload["sid"])
+    except (jwt.InvalidTokenError, KeyError, ValueError, TypeError, AttributeError):
         raise _unauthorized() from None
 
     user = user_repository.get_by_id(db, user_id)
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or not auth_repository.is_session_active(
+        db, session_id, user_id, datetime.now(timezone.utc)
+    ):
         raise _unauthorized()
     return user
 

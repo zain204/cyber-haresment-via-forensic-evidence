@@ -1,3 +1,5 @@
+import hmac
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
@@ -10,6 +12,7 @@ from app.core.security import (
     generate_refresh_token,
     hash_password,
     hash_token,
+    refresh_session_id,
     verify_password,
 )
 from app.models.user import User
@@ -46,21 +49,30 @@ def _is_locked(db: Session, email: str) -> bool:
     return failures >= settings.MAX_FAILED_LOGINS
 
 
-def _issue_tokens(db: Session, user: User) -> TokenResponse:
-    access_token, expires_in = create_access_token(str(user.id), user.role.value)
-    refresh_token = generate_refresh_token()
-    auth_repository.add_refresh_token(
-        db,
-        user_id=user.id,
-        token_hash=hash_token(refresh_token),
-        expires_at=datetime.now(timezone.utc)
-        + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+def _token_response(
+    user: User, session_id: uuid.UUID, refresh_token: str, refresh_expires_at: datetime
+) -> TokenResponse:
+    access_token, expires_in = create_access_token(
+        str(user.id), user.role.value, session_id=session_id
     )
     return TokenResponse(
-        access_token=access_token,
-        refresh_token=refresh_token,
-        expires_in=expires_in,
+        access_token=access_token, refresh_token=refresh_token, expires_in=expires_in,
+        refresh_expires_at=refresh_expires_at,
     )
+
+
+def _issue_tokens(db: Session, user: User) -> TokenResponse:
+    session_id = uuid.uuid4()
+    refresh_token = generate_refresh_token(session_id=session_id)
+    expires_at = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    auth_repository.add_refresh_token(
+        db,
+        session_id=session_id,
+        user_id=user.id,
+        token_hash=hash_token(refresh_token),
+        expires_at=expires_at,
+    )
+    return _token_response(user, session_id, refresh_token, expires_at)
 
 
 def register(
@@ -95,6 +107,7 @@ def login(
     password: str,
     ip_address: str | None,
     user_agent: str | None,
+    previous_browser_token: str | None = None,
 ) -> TokenResponse:
     email = email.strip().lower()
 
@@ -141,6 +154,12 @@ def login(
         success=True,
     )
     user.last_login_at = datetime.now(timezone.utc)
+    if previous_browser_token is not None:
+        previous = auth_repository.lock_refresh_session(
+            db, hash_token(previous_browser_token), refresh_session_id(previous_browser_token)
+        )
+        if previous is not None:
+            previous.revoked = True
     tokens = _issue_tokens(db, user)
     audit_service.log_event(
         db,
@@ -156,18 +175,32 @@ def login(
 def refresh(
     db: Session, refresh_token: str, ip_address: str | None, user_agent: str | None
 ) -> TokenResponse:
-    record = auth_repository.get_refresh_token_by_hash(db, hash_token(refresh_token))
+    token_hash = hash_token(refresh_token)
+    record = auth_repository.lock_refresh_session(
+        db, token_hash, refresh_session_id(refresh_token)
+    )
     now = datetime.now(timezone.utc)
     if record is None or record.revoked or record.expires_at <= now:
+        raise _invalid_refresh_token()
+
+    if not hmac.compare_digest(record.token_hash, token_hash):
+        # A signed, previously rotated token signals reuse of this session.
+        record.revoked = True
+        audit_service.log_event(
+            db, "auth.token_replay", user_id=record.user_id,
+            ip_address=ip_address, user_agent=user_agent,
+        )
+        db.commit()
         raise _invalid_refresh_token()
 
     user = user_repository.get_by_id(db, record.user_id)
     if user is None or not user.is_active:
         raise _invalid_refresh_token()
 
-    # Rotation: the old refresh token can be used only once
-    record.revoked = True
-    tokens = _issue_tokens(db, user)
+    # Rotate under the row lock without extending the absolute session lifetime.
+    replacement = generate_refresh_token(session_id=record.id)
+    record.token_hash = hash_token(replacement)
+    tokens = _token_response(user, record.id, replacement, record.expires_at)
     audit_service.log_event(
         db,
         "auth.token_refresh",
@@ -182,7 +215,9 @@ def refresh(
 def logout(
     db: Session, refresh_token: str, ip_address: str | None, user_agent: str | None
 ) -> None:
-    record = auth_repository.get_refresh_token_by_hash(db, hash_token(refresh_token))
+    record = auth_repository.lock_refresh_session(
+        db, hash_token(refresh_token), refresh_session_id(refresh_token)
+    )
     if record is not None and not record.revoked:
         record.revoked = True
         audit_service.log_event(

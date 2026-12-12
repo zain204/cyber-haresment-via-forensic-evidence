@@ -50,13 +50,39 @@ def last_success_time(db: Session, email: str) -> datetime | None:
 
 
 def add_refresh_token(
-    db: Session, *, user_id: uuid.UUID, token_hash: str, expires_at: datetime
+    db: Session,
+    *,
+    session_id: uuid.UUID,
+    user_id: uuid.UUID,
+    token_hash: str,
+    expires_at: datetime,
 ) -> RefreshToken:
-    record = RefreshToken(user_id=user_id, token_hash=token_hash, expires_at=expires_at)
+    record = RefreshToken(
+        id=session_id, user_id=user_id, token_hash=token_hash, expires_at=expires_at
+    )
     db.add(record)
     db.flush()
     return record
 
 
-def get_refresh_token_by_hash(db: Session, token_hash: str) -> RefreshToken | None:
-    return db.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
+def lock_refresh_session(
+    db: Session, token_hash: str, session_id: uuid.UUID | None
+) -> RefreshToken | None:
+    # Older opaque tokens only have a stored hash to look up.
+    identity = (
+        RefreshToken.id == session_id if session_id is not None
+        else RefreshToken.token_hash == token_hash
+    )
+    return db.scalar(select(RefreshToken).where(identity).with_for_update())
+
+
+def is_session_active(
+    db: Session, session_id: uuid.UUID, user_id: uuid.UUID, now: datetime
+) -> bool:
+    stmt = select(RefreshToken.id).where(
+        RefreshToken.id == session_id,
+        RefreshToken.user_id == user_id,
+        RefreshToken.revoked.is_(False),
+        RefreshToken.expires_at > now,
+    )
+    return db.scalar(stmt) is not None

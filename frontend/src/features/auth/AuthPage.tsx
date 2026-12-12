@@ -1,0 +1,160 @@
+import { ArrowRight, Eye, EyeOff } from 'lucide-react'
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Button } from '../../components/ui/Button'
+import { LoadingIndicator } from '../../components/ui/Feedback'
+import { Input } from '../../components/ui/Fields'
+import { AuthApiError, register, workspacePath } from './auth-api'
+import type { AuthField, FieldErrors, Registration } from './auth-api'
+import { useSession } from './session-context'
+
+function validate(values: Registration, registration: boolean): FieldErrors {
+  const errors: FieldErrors = {}
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(values.email)) {
+    errors.email = 'Enter a valid email address.'
+  }
+  if (!values.password) {
+    errors.password = 'Enter your password.'
+  } else if (new TextEncoder().encode(values.password).length > 72) {
+    errors.password = 'Your password exceeds the 72-byte limit.'
+  } else if (
+    registration
+    && ([...values.password].length < 8 || !/[a-z]/i.test(values.password) || !/\p{Nd}/u.test(values.password))
+  ) {
+    errors.password = 'Use at least 8 characters, with a letter and a number.'
+  }
+  if (registration) {
+    if ([...values.full_name].length < 2 || [...values.full_name].length > 150) {
+      errors.full_name = 'Enter a name between 2 and 150 characters.'
+    }
+    if ([...values.phone].length > 30) errors.phone = 'Enter a phone number of up to 30 characters.'
+  }
+  return errors
+}
+
+function focusFirstError(form: HTMLFormElement, errors: FieldErrors) {
+  const field = ['full_name', 'email', 'phone', 'password'].find(name => errors[name as AuthField])
+  const control = field && form.elements.namedItem(field)
+  if (control instanceof HTMLElement) requestAnimationFrame(() => control.focus())
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof AuthApiError) {
+    switch (error.status) {
+      case 401: return 'The email address or password was incorrect.'
+      case 403: return 'This sign-in request was denied. Contact your administrator if you need access.'
+      case 409: return 'An account already exists for this email address.'
+      case 422: return 'Review the information you entered and try again.'
+      case 429: return 'Too many attempts. Wait before trying again.'
+    }
+  }
+  return 'The authentication service could not complete your request. Try again in a moment.'
+}
+
+export function AuthPage({ registration = false }: { registration?: boolean }) {
+  const { state, signIn } = useSession()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [showPassword, setShowPassword] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [errors, setErrors] = useState<FieldErrors>({})
+  const [message, setMessage] = useState('')
+
+  if (state.status === 'authenticated') return <Navigate to={workspacePath(state.session.user.role)} replace />
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const values: Registration = {
+      full_name: String(fields.get('full_name') ?? '').trim(),
+      email: String(fields.get('email') ?? '').trim(),
+      phone: String(fields.get('phone') ?? '').trim(),
+      password: String(fields.get('password') ?? ''),
+    }
+    const fieldErrors = validate(values, registration)
+    setErrors(fieldErrors)
+    setMessage('')
+    if (Object.keys(fieldErrors).length) {
+      setMessage('Review the highlighted fields.')
+      focusFirstError(form, fieldErrors)
+      return
+    }
+    setBusy(true)
+    try {
+      if (registration) {
+        await register(values)
+        void navigate('/login', { replace: true, state: { registered: true } })
+      } else {
+        await signIn(values)
+      }
+    } catch (error) {
+      if (error instanceof AuthApiError && Object.keys(error.fields).length) {
+        setErrors(error.fields)
+        focusFirstError(form, error.fields)
+      }
+      setMessage(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const passwordId = registration ? 'registration-password' : 'login-password'
+  const VisibilityIcon = showPassword ? EyeOff : Eye
+
+  return (
+    <section className="auth-panel ui-card" aria-labelledby="auth-title">
+      <div className="auth-form-heading">
+        <h1 id="auth-title">{registration ? 'Create an account' : 'Login'}</h1>
+        <p>{registration ? 'Create a complainant account for your workspace.' : 'Sign in to access your account and assigned workspace.'}</p>
+      </div>
+      {!registration && location.state?.registered === true && (
+        <p className="auth-notice" role="status">Your account is ready. Sign in to continue.</p>
+      )}
+      {!registration && location.state?.signInRequired === true && (
+        <p className="auth-notice" role="status">Sign in to access the workspace.</p>
+      )}
+      {message && <p className="auth-notice" data-tone="error" role="alert">{message}</p>}
+      <form className="auth-form" noValidate aria-busy={busy} onSubmit={event => void submit(event)}>
+        {registration && <Input label="Full name" name="full_name" autoComplete="name" error={errors.full_name} required />}
+        <Input label="Email address" name="email" type="email" autoComplete="username" error={errors.email} required />
+        {registration && <Input label="Phone number (optional)" name="phone" type="tel" autoComplete="tel" error={errors.phone} />}
+        <div className="auth-password">
+          <Input
+            id={passwordId}
+            label="Password"
+            name="password"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete={registration ? 'new-password' : 'current-password'}
+            description={registration ? 'Use at least 8 characters, including a letter and a number. Maximum 72 bytes.' : undefined}
+            error={errors.password}
+            required
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="auth-password__toggle"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-controls={passwordId}
+            onClick={() => setShowPassword(!showPassword)}
+          >
+            <VisibilityIcon size={19} aria-hidden="true" />
+          </Button>
+        </div>
+        <Button type="submit" className="auth-submit" disabled={busy}>
+          {busy
+            ? <LoadingIndicator label={registration ? 'Creating account' : 'Signing in'} />
+            : <>{registration ? 'Create account' : 'Login'} <ArrowRight size={17} aria-hidden="true" /></>}
+        </Button>
+      </form>
+      <p className="auth-switch">
+        {registration ? 'Already have an account?' : 'Need a complainant account?'}{' '}
+        <Link to={registration ? '/login' : '/register'}>
+          {registration ? 'Login' : 'Register'}
+        </Link>
+      </p>
+    </section>
+  )
+}

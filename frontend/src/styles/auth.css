@@ -1,0 +1,123 @@
+.auth-screen {
+  min-block-size: 100svh;
+  background: radial-gradient(ellipse at 20% 20%, var(--ambient-glow), transparent 65%);
+}
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.88fr);
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 5rem);
+  max-inline-size: 67rem;
+  min-block-size: calc(100svh - 4.75rem);
+  padding-block: clamp(1.5rem, 5vw, 4rem);
+}
+
+.auth-art {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel);
+  background: var(--surface) padding-box, var(--border-gradient) border-box;
+  box-shadow: var(--shadow-panel);
+}
+
+.auth-art img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.auth-layout__content,
+.auth-panel {
+  min-inline-size: 0;
+}
+
+.auth-panel {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  overflow-wrap: anywhere;
+  animation: enter var(--duration-enter) var(--ease-out) both;
+}
+
+.auth-panel h1 {
+  font-size: clamp(1.7rem, 4vw, 2.65rem);
+  font-weight: 675;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+}
+
+.auth-panel p {
+  color: var(--muted);
+}
+
+.auth-form-heading p {
+  margin-block-start: var(--space-2);
+}
+
+.auth-form {
+  display: grid;
+  inline-size: 100%;
+  gap: var(--space-3);
+}
+
+.auth-password {
+  position: relative;
+}
+
+.auth-password input {
+  padding-inline-end: 3rem;
+}
+
+.auth-password__toggle {
+  position: absolute;
+  inset-block-start: calc(1.55em + var(--space-2));
+  inset-inline-end: 0;
+}
+
+.auth-submit {
+  inline-size: 100%;
+  justify-content: center;
+  margin-block-start: var(--space-1);
+}
+
+.auth-notice {
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: var(--text-small);
+}
+
+.auth-panel .auth-notice[data-tone='error'] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.auth-switch {
+  font-size: var(--text-small);
+}
+
+.auth-switch a,
+.auth-link {
+  color: var(--foreground);
+  font-weight: 650;
+  text-underline-offset: 0.2em;
+}
+
+@media (max-width: 47rem) {
+  .auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    max-inline-size: 31rem;
+  }
+
+  .auth-art {
+    display: none;
+  }
+}

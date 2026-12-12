@@ -1,3 +1,6 @@
+from urllib.parse import urlsplit
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -43,6 +46,22 @@ class Settings(BaseSettings):
     ADMIN_FULL_NAME: str = "System Admin"
 
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
+    AUTH_BROWSER_ORIGINS: list[str] = []
+
+    @field_validator("CORS_ORIGINS", "AUTH_BROWSER_ORIGINS")
+    @classmethod
+    def validate_origins(cls, origins: list[str]) -> list[str]:
+        for origin in origins:
+            parsed = urlsplit(origin)
+            if (
+                parsed.scheme not in {"http", "https"}
+                or not parsed.hostname
+                or parsed.username is not None
+                or origin != f"{parsed.scheme}://{parsed.netloc}"
+                or "*" in parsed.netloc
+            ):
+                raise ValueError("Use exact HTTP or HTTPS origins without paths or wildcards")
+        return origins
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

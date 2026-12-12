@@ -4,6 +4,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import text
 
 import app.models  # noqa: F401  (registers all models with SQLAlchemy)
+from app.api.browser_session import BROWSER_HEADER
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import engine
@@ -41,7 +42,7 @@ app.add_middleware(
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", BROWSER_HEADER],
     expose_headers=["X-Request-ID", "Retry-After", "Content-Disposition"],
 )
 
