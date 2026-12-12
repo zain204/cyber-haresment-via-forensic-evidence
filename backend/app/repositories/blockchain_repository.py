@@ -32,6 +32,19 @@ def get_upload_record(db: Session, evidence_id: uuid.UUID) -> BlockchainRecord |
     return db.scalar(stmt)
 
 
+def get_report_record(db: Session, report_id: uuid.UUID) -> BlockchainRecord | None:
+    stmt = (
+        select(BlockchainRecord)
+        .where(
+            BlockchainRecord.report_id == report_id,
+            BlockchainRecord.event_type == LedgerEventType.REPORT_GENERATED,
+        )
+        .order_by(BlockchainRecord.created_at)
+        .limit(1)
+    )
+    return db.scalar(stmt)
+
+
 def list_for_evidence(db: Session, evidence_id: uuid.UUID) -> list[BlockchainRecord]:
     stmt = (
         select(BlockchainRecord)

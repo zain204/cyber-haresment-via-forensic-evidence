@@ -13,6 +13,7 @@ from app.core.constants import LedgerEventType
 from app.models.blockchain_record import BlockchainRecord
 from app.models.custody_entry import CustodyEntry
 from app.models.evidence import Evidence
+from app.models.report import Report
 from app.repositories import blockchain_repository
 
 # To use an Ethereum ledger later, only this line changes.
@@ -93,12 +94,29 @@ def anchor_verification(
     )
 
 
+def anchor_report(db: Session, report: Report, file_sha256: str) -> BlockchainRecord:
+    """The ledger stores the SHA-256 of the report PDF."""
+    return _ledger.append(
+        db,
+        LedgerEntry(
+            event_type=LedgerEventType.REPORT_GENERATED,
+            anonymized_case_id=anonymize_case_id(report.case_id),
+            data_hash=file_sha256,
+            report_id=report.id,
+        ),
+    )
+
+
 def verify_chain(db: Session) -> ChainVerification:
     return _ledger.verify_chain(db)
 
 
 def get_upload_record(db: Session, evidence_id: uuid.UUID) -> BlockchainRecord | None:
     return blockchain_repository.get_upload_record(db, evidence_id)
+
+
+def get_report_record(db: Session, report_id: uuid.UUID) -> BlockchainRecord | None:
+    return blockchain_repository.get_report_record(db, report_id)
 
 
 def list_records_for_evidence(db: Session, evidence_id: uuid.UUID) -> list[BlockchainRecord]:

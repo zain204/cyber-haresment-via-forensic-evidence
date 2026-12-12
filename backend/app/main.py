@@ -7,27 +7,52 @@ import app.models  # noqa: F401  (registers all models with SQLAlchemy)
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import engine
+from app.core.logging import setup_logging
+from app.middleware.error_handler import (
+    ErrorHandlingMiddleware,
+    register_exception_handlers,
+)
+from app.middleware.rate_limiter import RateLimitMiddleware
+from app.middleware.request_logging import RequestLoggingMiddleware
+from app.middleware.security_headers import SecurityHeadersMiddleware
+
+setup_logging()
 
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     debug=settings.DEBUG,
+    # The API documentation is available only in development
+    docs_url="/docs" if settings.DEBUG else None,
+    redoc_url="/redoc" if settings.DEBUG else None,
+    openapi_url="/openapi.json" if settings.DEBUG else None,
 )
 
+register_exception_handlers(app)
+
+# The last middleware added is the outermost one. Order, outside to inside:
+# CORS -> security headers -> request logging -> rate limit -> error handling -> app
+app.add_middleware(ErrorHandlingMiddleware)
+app.add_middleware(RateLimitMiddleware)
+app.add_middleware(RequestLoggingMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["X-Request-ID", "Retry-After", "Content-Disposition"],
 )
 
 app.include_router(api_router, prefix="/api/v1")
 
 
-@app.get("/", include_in_schema=False)
-def root():
-    return RedirectResponse(url="/docs")
+if settings.DEBUG:
+
+    @app.get("/", include_in_schema=False)
+    def root():
+        return RedirectResponse(url="/docs")
 
 
 @app.get("/health", tags=["Health"])

@@ -5,6 +5,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "Cyber Harassment Forensic System"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = True
+    LOG_LEVEL: str = "INFO"
 
     DATABASE_URL: str
 
@@ -16,6 +17,12 @@ class Settings(BaseSettings):
 
     MAX_FAILED_LOGINS: int = 5
     LOCKOUT_MINUTES: int = 15
+
+    # Rate limiting (per client IP, per minute)
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_PER_MINUTE: int = 300
+    RATE_LIMIT_LOGIN_PER_MINUTE: int = 10
+    RATE_LIMIT_REGISTER_PER_MINUTE: int = 5
 
     MAX_UPLOAD_MB: int = 25
 
