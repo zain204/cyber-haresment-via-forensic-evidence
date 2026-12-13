@@ -24,7 +24,7 @@ jobs:
         ports:
           - '127.0.0.1:5432:5432'
         options: >-
-          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-cmd "gosu postgres pg_isready -U postgres -d postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -178,4 +178,19 @@ jobs:
             sleep 1
           done
 
-          npm run test:e2e -- --workers=1 --reporter=list
+          if ! npm run test:e2e -- --workers=1 --reporter=list; then
+            grep -E 'POST /auth/(login|refresh|logout) [0-9]{3} ' "$RUNNER_TEMP/ci-backend.log" || true
+            python - <<'PY'
+          from pathlib import Path
+
+          markers = (
+              'heading "User Portal"', 'heading "Investigator Portal"', 'heading "Administrator Portal"',
+              'button "Secure Sign In"', 'button "Secure Admin Login"', 'Enter a valid email address.',
+              'Enter your password.', 'Sign-in failed.', 'An administrator session is already active.',
+          )
+          for context in sorted(Path("test-results").glob("*/error-context.md")):
+              snapshot = context.read_text(encoding="utf-8")
+              print(f"{context.parent.name}: {[marker for marker in markers if marker in snapshot]}")
+          PY
+            exit 1
+          fi
