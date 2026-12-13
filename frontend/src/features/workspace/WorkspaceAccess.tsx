@@ -71,6 +71,9 @@ export function WorkspaceAccess(props: WorkspaceTheme) {
   const { state, signOut } = useSession()
 
   if (state.status === 'anonymous') {
+    if (state.adminCredentialsUpdated) {
+      return <Navigate to="/login?portal=admin" replace state={{ adminCredentialsUpdated: true }} />
+    }
     return <Navigate to="/login" replace state={{ signInRequired: true }} />
   }
 

@@ -64,6 +64,12 @@ def list_actions(db: Session) -> list[str]:
     return list(db.scalars(stmt))
 
 
+def count_user_events(db: Session, user_id: uuid.UUID, action: str, since: datetime) -> int:
+    return db.scalar(select(func.count()).select_from(AuditLog).where(
+        AuditLog.user_id == user_id, AuditLog.action == action, AuditLog.created_at >= since,
+    )) or 0
+
+
 def list_login_attempts(
     db: Session,
     *,

@@ -1,13 +1,35 @@
 import { Buffer } from 'node:buffer'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { setTimeout as delay } from 'node:timers/promises'
 import process from 'node:process'
 import { expect, test } from '@playwright/test'
 
 test.skip(process.env.CHFS_AUTH_E2E !== '1', 'Run against a verified disposable backend database.')
 
+test.afterEach(async ({ page, context }) => {
+  if (!(await context.cookies()).some(cookie => cookie.name === '__Host-chfs-refresh')) return
+  const status = await page.evaluate(async () => (await globalThis.fetch('/api/v1/auth/logout', {
+    method: 'POST', headers: { 'X-CHFS-Session': 'browser' }, credentials: 'same-origin',
+  })).status)
+  expect(status).toBe(200)
+})
+
+async function loginWithRetry(signIn) {
+  let response = await signIn()
+  if (response.status() === 429) {
+    const seconds = Number(response.headers()['retry-after'])
+    expect(seconds).toBeGreaterThan(0)
+    expect(seconds).toBeLessThanOrEqual(60)
+    await delay(seconds * 1000 + 250)
+    response = await signIn()
+  }
+  expect(response.status()).toBe(200)
+  return response.json()
+}
+
 test('inspects evidence, records custody, handles unavailable AI and verifies the generated PDF', async ({ page, context, request }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(200_000)
   const email = process.env.CHFS_E2E_ADMIN_EMAIL
   const password = process.env.CHFS_E2E_ADMIN_PASSWORD
   test.skip(!email || !password, 'Synthetic administrator credentials required.')
@@ -15,18 +37,21 @@ test('inspects evidence, records custody, handles unavailable AI and verifies th
   const errors = []
   page.on('pageerror', error => errors.push(error.name))
   page.on('console', message => {
-    if (message.type() === 'error' && !/status of (401|403|404|503)/.test(message.text())) errors.push(message.text())
+    if (message.type() === 'error' && !/status of (401|403|404|429|503)/.test(message.text())) errors.push(message.text())
   })
   await page.goto('/login')
+  await page.getByText('Admin', { exact: true }).click()
   await page.getByRole('textbox', { name: 'Email address' }).fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
-  const signIn = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login') && response.ok())
-  await page.getByRole('button', { name: 'Login', exact: true }).click()
-  const headers = { Authorization: `Bearer ${(await (await signIn).json()).access_token}` }
+  const session = await loginWithRetry(async () => {
+    const response = page.waitForResponse(item => item.url().endsWith('/api/v1/auth/login') && item.request().method() === 'POST')
+    await page.getByRole('button', { name: 'Secure Admin Login' }).click()
+    return response
+  })
+  const headers = { Authorization: `Bearer ${session.access_token}` }
   const tokenLogin = async (username, password) => {
-    const response = await request.post('/api/v1/auth/login', { form: { username, password } })
-    expect(response.status()).toBe(200)
-    return { Authorization: `Bearer ${(await response.json()).access_token}` }
+    const tokens = await loginWithRetry(() => request.post('/api/v1/auth/login', { form: { username, password } }))
+    return { Authorization: `Bearer ${tokens.access_token}` }
   }
   const tag = randomUUID().slice(0, 8)
   const owner = { full_name: 'Synthetic Forensic Reporter', email: `forensics-${tag}@example.org`, password: `Synthetic-${randomUUID()}`, role: 'complainant' }

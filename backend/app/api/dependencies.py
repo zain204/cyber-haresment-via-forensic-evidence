@@ -28,7 +28,7 @@ def _unauthorized() -> HTTPException:
 
 
 def get_current_user(
-    token: Annotated[str, Depends(oauth2_scheme)], db: DbSession
+    token: Annotated[str, Depends(oauth2_scheme)], db: DbSession, request: Request,
 ) -> User:
     try:
         payload = decode_access_token(token)
@@ -40,10 +40,14 @@ def get_current_user(
         raise _unauthorized() from None
 
     user = user_repository.get_by_id(db, user_id)
-    if user is None or not user.is_active or not auth_repository.is_session_active(
-        db, session_id, user_id, datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+    if user is None or not user.is_active or not auth_repository.is_session_active(db, session_id, user_id, now):
+        raise _unauthorized()
+    if user.role == UserRole.ADMIN and (
+        user_repository.administrator_count(db) != 1 or auth_repository.active_session_count(db, user_id, now) != 1
     ):
         raise _unauthorized()
+    request.state.auth_session_id = session_id
     return user
 
 

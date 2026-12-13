@@ -130,19 +130,17 @@ def login(client):
 def make_actor(login):
     counter = itertools.count(1)
 
-    def _make(role: UserRole) -> Actor:
+    def _make(role: UserRole, *, signed_in: bool = True) -> Actor:
         number = next(counter)
         email = f"{role.value}{number}@fyp-tests.org"
         with SessionLocal() as db:
-            user = user_service.create_user(
-                db,
-                full_name=f"Test {role.value.title()} {number}",
-                email=email,
-                password=PASSWORD,
-                role=role,
-            )
+            identity = {"full_name": f"Test {role.value.title()} {number}", "email": email, "password": PASSWORD}
+            if role == UserRole.ADMIN:
+                user = user_service.create_initial_admin(db, **identity)
+            else:
+                user = user_service.create_user(db, **identity, role=role)
             user_id = str(user.id)
-        return Actor(user_id, email, PASSWORD, login(email))
+        return Actor(user_id, email, PASSWORD, login(email) if signed_in else {})
 
     return _make
 

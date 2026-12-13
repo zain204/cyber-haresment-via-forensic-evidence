@@ -99,7 +99,7 @@ def test_custody_log_records_every_action_in_order(client, admin, complainant, c
     client.post(evidence_url(evidence, "/verify"), headers=admin.headers)
     log = client.get(evidence_url(evidence, "/custody"), headers=complainant.headers).json()
     assert [entry["action"] for entry in log] == ["uploaded", "downloaded", "verified"]
-    assert log[0]["performed_by"] == complainant.id
+    assert all("performed_by" not in entry and "ip_address" not in entry for entry in log)
 
 
 def test_verify_passes_for_untouched_evidence(client, admin, chat_evidence):

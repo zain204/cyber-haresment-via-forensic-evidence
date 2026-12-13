@@ -18,7 +18,7 @@ def safe_text(value: str, limit: int = MAX_LOGGED_CHARS) -> str:
 
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
-    """One log line per request. Bodies, headers and query strings are never logged."""
+    """Log route templates and correlation IDs without request or client values."""
 
     async def dispatch(self, request: Request, call_next):
         # Always generate our own ID: a client-supplied one could be used to forge logs
@@ -37,15 +37,14 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
             level = logging.WARNING
         else:
             level = logging.INFO
-        client_ip = request.client.host if request.client else "-"
+        route_template = getattr(request.scope.get("route"), "path", "<unmatched>")
         logger.log(
             level,
-            "%s %s %s %s %.1fms ip=%s",
+            "%s %s %s %s %.1fms",
             request_id,
             safe_text(request.method, 10),
-            safe_text(request.url.path),
+            safe_text(route_template),
             response.status_code,
             duration_ms,
-            client_ip,
         )
         return response

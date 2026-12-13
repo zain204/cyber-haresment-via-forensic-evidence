@@ -92,6 +92,7 @@ def upload_evidence(
 
     # The hash is taken from the original (plain) content, before encryption
     digest = hashing_service.sha256_hex(data)
+    evidence_repository.lock_case_hash(db, case.id, digest)
     duplicate = evidence_repository.get_by_hash_in_case(db, case.id, digest)
     if duplicate is not None:
         raise HTTPException(

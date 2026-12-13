@@ -126,3 +126,146 @@ A separate Chrome pass inspected 18 screen configurations across eight
 viewport widths and both themes. Before-and-after screenshots use synthetic
 records and are stored outside the repository. The final mobile table was
 also checked visually for readable headers and intentional scrolling.
+
+## Phase 12 security review
+
+The [security audit](security-audit-phase-12.md) records the endpoint authorization
+matrix, evidence and cryptographic trust boundaries, dependency checks and
+production requirements. The frontend build now serves a document CSP and
+the HTML delivers a no-referrer policy. The existing backend headers continue
+to protect API responses. Production still requires a verified HTTPS edge and
+document framing headers.
+
+The approved backend changes enforce complete aggregate body limits before
+request parsing and redact operational errors and request targets. Role
+changes revoke existing sessions, complainant custody is projected to a
+limited view, and duplicate evidence submissions are serialized within a
+transaction. These changes reuse PostgreSQL without schema or migration
+changes. The per-worker limiter remains active by scope decision. Cross-worker
+enforcement is pending and requires separately approved shared storage or
+trusted ingress. AI inference and Ethereum anchoring remain outside scope.
+
+Phase 12 verification passed 219 backend tests and 16 Playwright tests,
+including the authorization matrix, security remediation regressions, and
+built-document CSP check.
+TypeScript, ESLint and the production build passed. npm and PyPA advisory
+scans reported zero findings in the checked frontend tree and installed
+Python environment.
+
+## Unified authentication portals
+
+The landing page retains the existing Login and Register links. Both account
+pages use one keyboard-accessible role selector with User as the default label
+for `complainant`. The Investigator and Admin selections show role-specific
+sign-in forms and registration guidance. Only User has a public registration
+form. Public registration continues to assign the `complainant` role, including
+when an API client supplies extra privileged role fields. [Authentication page](../frontend/src/features/auth/AuthPage.tsx)
+
+The browser sends an optional `portal` form field to the existing login
+endpoint. The service compares it with the database role after password
+verification and while holding the user row lock. A mismatch shares the
+invalid-credentials response and creates no access token, refresh cookie, or
+session record. Existing API clients can omit the field and authenticate only
+as the account's stored role. The browser also checks the role returned by
+`/users/me` before it publishes the in-memory session. Workspace routes and
+backend resource checks continue to enforce the authenticated account's
+permissions. [Login endpoint](../backend/app/api/v1/routes/auth.py) · [Session API](../frontend/src/features/auth/auth-api.ts) · [OWASP authentication responses](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#authentication-responses)
+
+The original portal work introduced no new role, tenant, dependency, endpoint,
+or schema change. A subsequent scoped policy update enforces one central
+administrator in the application and initialization script, and one live
+session for that account.
+
+Verification passed 226 backend pytest tests and 19 Playwright tests against
+disposable PostgreSQL databases and isolated synthetic storage. The tests
+cover all three role matches, wrong-portal responses with no session record,
+public registration role enforcement, direct workspace access, keyboard
+selection, and both themes at mobile, tablet, and desktop widths. TypeScript,
+ESLint, and the production build passed. npm audit reported zero known
+vulnerabilities for the checked dependency tree. The preview screenshot set
+contains all 24 combinations of account page, role, desktop or mobile layout,
+and light or dark theme.
+
+## Central administrator policy
+
+`GET /api/v1/auth/admin-setup` returns only setup availability. Its companion
+`POST` accepts a validated identity, password confirmation and the configured
+one-time setup key. The website redirects successful setup to Admin Login and
+issues no session. Once the administrator exists, normal account management
+cannot create, promote, demote, deactivate or delete an administrator.
+
+PostgreSQL transaction-scoped advisory locking serializes initial provisioning
+with the initialization script. Existing user row locks serialize administrator
+login and recovery. The existing `refresh_tokens` row is the logical session,
+including after rotation. A second correctly authenticated administrator login
+receives a conflict while any unexpired session is active. Logout, absolute
+expiry and the local operator recovery command free the session for a later
+login. Investigators and complainants retain multi-session access.
+
+The policy uses the existing schema. Follow the audit's setup and recovery
+instructions before operating the policy on a persistent database. [Central administrator audit and runbook](security-audit-phase-12.md#central-administrator-setup-and-recovery)
+
+The backend integration suite passed 236 tests, including concurrent
+provisioning and login, role boundaries, cookie-backed session rotation,
+expiry, revocation and recovery. The existing Starlette TestClient
+deprecation warning remains. The local recovery command also revoked a real
+abandoned synthetic preview session and recorded its audit event. TypeScript,
+ESLint and the production frontend build passed. npm audit and pip-audit
+reported zero known vulnerabilities for the checked environments.
+
+All 20 Playwright tests passed on a fresh synthetic preview database. The
+browser run verified initial setup, registration closure, the rejected
+second device, shared-session tabs, logout and successful sign-in from the
+second device after logout. The forensic browser test honors `Retry-After`
+and releases its administrator session in cleanup. Eight screenshots cover
+the available and closed registration states on desktop and mobile in both
+themes.
+
+### Files changed for the policy
+
+- Backend configuration, routes, and session enforcement: `backend/.env.example`, `backend/app/core/config.py`, `backend/app/api/dependencies.py`, `backend/app/api/v1/routes/auth.py`, `backend/app/middleware/rate_limiter.py`, and `backend/app/schemas/auth.py`.
+- Backend provisioning and recovery: `backend/app/repositories/auth_repository.py`, `backend/app/repositories/user_repository.py`, `backend/app/services/admin_service.py`, `backend/app/services/auth_service.py`, `backend/app/services/user_service.py`, `backend/app/seeders/admin_seeder.py`, and `backend/app/seeders/admin_recovery.py`.
+- Frontend: `frontend/src/features/admin/AdminAccounts.tsx`, `frontend/src/features/auth/AdminSetup.tsx`, `frontend/src/features/auth/AuthPage.tsx`, and `frontend/src/features/auth/auth-api.ts`.
+- Backend regression coverage: `backend/tests/integration/conftest.py`, `backend/tests/integration/test_admin_policy.py`, `backend/tests/integration/test_auth_portals.py`, and `backend/tests/integration/test_phase12_remediation.py`.
+- Browser regression coverage: `frontend/playwright.config.ts`, `frontend/e2e/00-admin-setup.spec.js`, `frontend/e2e/auth-portals.spec.ts`, `frontend/e2e/forensics.spec.js`, and `frontend/e2e/investigator.spec.js`.
+- Documentation: `docs/phase-10-technical-inventory.md` and `docs/security-audit-phase-12.md`.
+
+## Administrator profile self-service
+
+The Administrator Profile presents the account details, full-name editor and
+credential fields using the existing theme and form components. Credential
+changes show an explicit confirmation and return to Admin Login after the
+server revokes the previous sessions. Name-only edits refresh the displayed
+profile in the current session.
+
+`PATCH /api/v1/admin/profile` uses the authenticated administrator's identity,
+the existing PostgreSQL user and refresh-token tables, and the existing unique
+email index. It applies current-password verification, a database-backed
+verification rate limit, atomic updates and session revocation, and a
+sanitized audit event. Login checks the submitted email and the verified
+password hash again under the account lock. The existing initial setup and
+local recovery paths remain available under the singleton policy.
+[Security audit](security-audit-phase-12.md#administrator-profile-and-credential-changes)
+
+The implementation changes the backend admin route, admin schema and service,
+authentication dependency, audit and user repositories, and login service.
+Frontend changes cover the admin profile and page, shared auth API and session
+state, workspace access, and auth styles. Regression coverage lives in
+`backend/tests/integration/test_admin_profile.py` and
+`frontend/e2e/zz-admin-profile.spec.js`.
+
+The final verification passed 246 backend pytest tests and 21 Playwright
+tests. It covered email-only, password-only and combined updates, name-only
+session preservation, incorrect and rate-limited password verification,
+duplicate-email races, simultaneous credential mutations, outdated login
+requests, unauthorized requests, and session revocation across two tabs.
+TypeScript, ESLint, and the frontend production build passed. npm audit and
+pip-audit reported zero known vulnerabilities in the checked environments.
+The existing Starlette TestClient deprecation warning remains.
+
+### Files changed for profile self-service
+
+- Backend: `backend/app/api/dependencies.py`, `backend/app/api/v1/routes/admin.py`, `backend/app/repositories/audit_repository.py`, `backend/app/repositories/user_repository.py`, `backend/app/schemas/admin.py`, `backend/app/services/admin_service.py`, and `backend/app/services/auth_service.py`.
+- Frontend: `frontend/src/features/admin/AdminPage.tsx`, `frontend/src/features/admin/AdminProfile.tsx`, `frontend/src/features/auth/AuthPage.tsx`, `frontend/src/features/auth/SessionProvider.tsx`, `frontend/src/features/auth/auth-api.ts`, `frontend/src/features/auth/session-context.ts`, `frontend/src/features/workspace/WorkspaceAccess.tsx`, and `frontend/src/styles/auth.css`.
+- Tests: `backend/tests/integration/test_admin_profile.py`, `frontend/e2e/zz-admin-profile.spec.js`, `frontend/e2e/00-admin-setup.spec.js`, and `frontend/playwright.config.ts`. The administrator setup test retains its prior coverage as JavaScript, avoiding a Node type dependency in the frontend TypeScript check.
+- Documentation: `docs/phase-10-technical-inventory.md` and `docs/security-audit-phase-12.md`.

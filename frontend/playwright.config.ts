@@ -4,6 +4,7 @@ const previewUrl = 'http://localhost:5173'
 
 export default defineConfig({
   testDir: './e2e',
+  workers: 1,
   use: {
     baseURL: previewUrl,
     channel: 'chrome',

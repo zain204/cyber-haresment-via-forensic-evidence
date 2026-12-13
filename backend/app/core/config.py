@@ -1,6 +1,7 @@
+import re
 from urllib.parse import urlsplit
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -44,9 +45,17 @@ class Settings(BaseSettings):
     ADMIN_EMAIL: str | None = None
     ADMIN_PASSWORD: str | None = None
     ADMIN_FULL_NAME: str = "System Admin"
+    ADMIN_SETUP_KEY: SecretStr | None = None
 
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
     AUTH_BROWSER_ORIGINS: list[str] = []
+
+    @field_validator("ADMIN_SETUP_KEY")
+    @classmethod
+    def validate_admin_setup_key(cls, key: SecretStr | None) -> SecretStr | None:
+        if key is not None and not re.fullmatch(r"[A-Za-z0-9_-]{43}", key.get_secret_value()):
+            raise ValueError("Generate the administrator setup key with secrets.token_urlsafe(32)")
+        return key
 
     @field_validator("CORS_ORIGINS", "AUTH_BROWSER_ORIGINS")
     @classmethod
@@ -63,7 +72,7 @@ class Settings(BaseSettings):
                 raise ValueError("Use exact HTTP or HTTPS origins without paths or wildcards")
         return origins
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
 
 settings = Settings()

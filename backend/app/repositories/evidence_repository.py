@@ -1,9 +1,21 @@
+import hashlib
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.models.evidence import Evidence
+
+EVIDENCE_HASH_LOCK_NAMESPACE = 470621532
+
+
+def lock_case_hash(db: Session, case_id: uuid.UUID, sha256_hash: str) -> None:
+    """Serialize submissions of the same bytes to the same case until commit."""
+    key = hashlib.sha256(f"{case_id}:{sha256_hash}".encode("ascii")).digest()
+    db.execute(
+        text("SELECT pg_advisory_xact_lock(:namespace, :key)"),
+        {"namespace": EVIDENCE_HASH_LOCK_NAMESPACE, "key": int.from_bytes(key[:4], "big", signed=True)},
+    )
 
 
 def get_by_id(db: Session, evidence_id: uuid.UUID) -> Evidence | None:

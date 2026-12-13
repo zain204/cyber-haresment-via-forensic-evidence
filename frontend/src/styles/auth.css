@@ -59,10 +59,105 @@
   margin-block-start: var(--space-2);
 }
 
+.auth-portals {
+  inline-size: 100%;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.auth-portals legend {
+  margin-block-end: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 650;
+}
+
+.auth-portals__options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.2rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.auth-portals__option {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.auth-portals__option span {
+  display: grid;
+  min-block-size: 2.75rem;
+  place-items: center;
+  padding-inline: 0.15rem;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-control) - 0.25rem);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: var(--text-small);
+  font-weight: 650;
+  text-align: center;
+  transition: color var(--duration-fast), box-shadow var(--duration-fast), border-color var(--duration-fast);
+}
+
+.auth-portals__option:hover span,
+.auth-portals__option input:checked + span {
+  color: var(--foreground);
+}
+
+.auth-portals__option input:checked + span,
+.auth-portal-icon {
+  border: 1px solid transparent;
+  background: var(--gloss) padding-box, var(--border-gradient) border-box;
+}
+
+.auth-portals__option input:checked + span {
+  box-shadow: 0 3px 9px rgb(0 0 0 / 16%);
+}
+
+.auth-portals__option input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.auth-portals:disabled span {
+  cursor: wait;
+}
+
+.auth-portal-icon {
+  display: grid;
+  inline-size: 3rem;
+  block-size: 3rem;
+  place-items: center;
+  margin-block-end: var(--space-2);
+  border-radius: var(--radius-control);
+}
+
+.auth-form-heading {
+  animation: enter var(--duration-fast) var(--ease-out) both;
+}
+
+.auth-restricted {
+  display: grid;
+  inline-size: 100%;
+  gap: var(--space-2);
+}
+
 .auth-form {
   display: grid;
   inline-size: 100%;
   gap: var(--space-3);
+}
+
+.admin-profile-fields {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .auth-password__toggle {

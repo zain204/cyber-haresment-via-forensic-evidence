@@ -6,8 +6,8 @@ from urllib.parse import quote
 from fastapi import APIRouter, File, Form, Query, Response, UploadFile, status
 
 from app.api.dependencies import AdminOrInvestigator, Ctx, CurrentUser, DbSession
-from app.core.constants import EntityType, SourcePlatform
-from app.schemas.custody import CustodyEntryOut
+from app.core.constants import EntityType, SourcePlatform, UserRole
+from app.schemas.custody import ComplainantCustodyEntryOut, CustodyEntryOut
 from app.schemas.evidence import (
     EvidenceOut,
     ExtractedEntityOut,
@@ -59,9 +59,20 @@ def get_evidence(evidence_id: uuid.UUID, user: CurrentUser, db: DbSession):
     return evidence_service.get_evidence_for_user(db, evidence_id, user)
 
 
-@router.get("/evidence/{evidence_id}/custody", response_model=list[CustodyEntryOut])
+@router.get(
+    "/evidence/{evidence_id}/custody",
+    response_model=list[CustodyEntryOut] | list[ComplainantCustodyEntryOut],
+)
 def get_custody_log(evidence_id: uuid.UUID, user: CurrentUser, db: DbSession):
-    return evidence_service.list_custody(db, evidence_id, user)
+    entries = evidence_service.list_custody(db, evidence_id, user)
+    if user.role == UserRole.COMPLAINANT:
+        return [
+            ComplainantCustodyEntryOut(
+                id=entry.id, evidence_id=entry.evidence_id, action=entry.action, created_at=entry.created_at,
+            )
+            for entry in entries
+        ]
+    return [CustodyEntryOut.model_validate(entry) for entry in entries]
 
 
 @router.get("/evidence/{evidence_id}/download")

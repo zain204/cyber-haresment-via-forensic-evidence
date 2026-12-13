@@ -86,3 +86,11 @@ def is_session_active(
         RefreshToken.expires_at > now,
     )
     return db.scalar(stmt) is not None
+
+
+def active_session_count(db: Session, user_id: uuid.UUID, now: datetime) -> int:
+    return db.scalar(select(func.count()).select_from(RefreshToken).where(
+        RefreshToken.user_id == user_id,
+        RefreshToken.revoked.is_(False),
+        RefreshToken.expires_at > now,
+    )) or 0

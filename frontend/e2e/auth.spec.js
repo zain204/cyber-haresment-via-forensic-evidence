@@ -12,10 +12,10 @@ const account = () => ({
   password: `Synthetic-${randomUUID()}`,
 })
 
-async function signIn(page, credentials) {
+async function signIn(page, credentials, submit = 'Secure Sign In') {
   await page.getByRole('textbox', { name: 'Email address' }).fill(credentials.email)
   await page.getByLabel('Password', { exact: true }).fill(credentials.password)
-  await page.getByRole('button', { name: 'Login', exact: true }).click()
+  await page.getByRole('button', { name: submit, exact: true }).click()
 }
 
 test('registers a complainant, validates credentials, refreshes and revokes the browser session', async ({ page, context }) => {
@@ -46,7 +46,7 @@ test('registers a complainant, validates credentials, refreshes and revokes the 
   await expect(page.getByText('Your account is ready. Sign in to continue.')).toBeVisible()
 
   await signIn(page, { ...profile, password: 'IncorrectSyntheticPassword1' })
-  await expect(page.getByRole('alert')).toHaveText('The email address or password was incorrect.')
+  await expect(page.getByRole('alert')).toHaveText('Sign-in failed. Check your credentials and selected portal.')
   const signedIn = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login') && response.ok())
   await signIn(page, profile)
   const tokenBody = await (await signedIn).json()
@@ -85,9 +85,9 @@ test('registers a complainant, validates credentials, refreshes and revokes the 
   expect(pageErrors).toEqual([])
 })
 
-for (const [role, title, permission] of [
-  ['admin', 'Administrator', 'Users'],
-  ['investigator', 'Investigator', 'Assigned cases'],
+for (const [role, title, permission, label] of [
+  ['admin', 'Administrator', 'Users', 'Admin'],
+  ['investigator', 'Investigator', 'Assigned cases', 'Investigator'],
 ]) {
   test(`redirects a synthetic ${title.toLowerCase()} to the correct workspace`, async ({ page }) => {
     test.setTimeout(60_000)
@@ -96,8 +96,9 @@ for (const [role, title, permission] of [
     const password = process.env[`${prefix}_PASSWORD`]
     test.skip(!email || !password, 'Synthetic role account not configured.')
     await page.goto('/login')
-    await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible()
-    await signIn(page, { email, password })
+    await page.getByText(label, { exact: true }).click()
+    await expect(page.getByRole('heading', { name: `${title} Portal` })).toBeVisible()
+    await signIn(page, { email, password }, `Secure ${label} Login`)
     await expect(page).toHaveURL(new RegExp(`/workspace/${role}$`))
     await expect(page.getByRole('heading', { name: `${title} workspace` })).toBeVisible()
     const navigation = page.getByRole('navigation', { name: 'Workspace navigation' })
@@ -166,7 +167,7 @@ test('returns to login when the session expires while a workspace is open', asyn
 
   await page.clock.install()
   await page.goto('/login')
-  await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'User Portal' })).toBeVisible()
   const signedIn = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login') && response.ok())
   await signIn(page, profile)
   const { expires_in: expiresIn } = await (await signedIn).json()
@@ -178,6 +179,31 @@ test('returns to login when the session expires while a workspace is open', asyn
   await page.clock.fastForward((expiresIn + 5) * 1000)
   await rejected
   await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByRole('navigation', { name: 'Workspace navigation' })).toHaveCount(0)
+})
+
+test('rejects a mismatched portal without leaving a browser session', async ({ page, context }) => {
+  const profile = account()
+  const registered = await page.request.post('/api/v1/auth/register', {
+    data: { full_name: profile.fullName, email: profile.email, password: profile.password },
+  })
+  expect(registered.status()).toBe(201)
+
+  await page.goto('/login?portal=admin')
+  const rejected = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login'))
+  await signIn(page, profile, 'Secure Admin Login')
+  const response = await rejected
+  expect(response.status()).toBe(401)
+  expect(await response.headerValue('set-cookie')).toBeNull()
+  expect(await response.json()).not.toHaveProperty('access_token')
+  await expect(page.getByRole('alert')).toHaveText('Sign-in failed. Check your credentials and selected portal.')
+  expect((await context.cookies()).some(cookie => cookie.name === '__Host-chfs-refresh')).toBe(false)
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Administrator Portal' })).toBeVisible()
+  await page.goto('/workspace/admin')
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByRole('heading', { name: 'User Portal' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Workspace navigation' })).toHaveCount(0)
 })
 
@@ -218,7 +244,7 @@ test('creates a case, finds it, submits evidence, and denies access to another c
   }
 
   await page.goto('/login')
-  await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'User Portal' })).toBeVisible()
   const signedIn = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login') && response.ok())
   await signIn(page, profile)
   const { access_token: token } = await (await signedIn).json()
@@ -227,9 +253,17 @@ test('creates a case, finds it, submits evidence, and denies access to another c
   await page.getByRole('link', { name: 'Submit a complaint' }).click()
   await page.getByRole('button', { name: 'Submit complaint' }).click()
   await expect(page.getByLabel('Complaint title')).toBeFocused()
-  await page.getByLabel('Complaint title').fill(title)
-  await page.getByLabel('Description', { exact: true }).fill('Synthetic case description for access and evidence tests.')
+  await page.getByLabel('Complaint title').fill('🧪'.repeat(3))
+  await page.getByLabel('Description', { exact: true }).fill('Synthetic Unicode complaint.')
   await page.getByRole('button', { name: 'Submit complaint' }).click()
+  await expect(page.getByText('Enter a title between 5 and 200 characters.')).toBeVisible()
+  await page.getByLabel('Complaint title').fill(title)
+  const unicodeDescription = '🧪'.repeat(2501)
+  await page.getByLabel('Description', { exact: true }).fill(unicodeDescription)
+  await expect(page.getByLabel('Description', { exact: true })).toHaveValue(unicodeDescription)
+  const submitted = page.waitForResponse(response => response.url().endsWith('/api/v1/cases') && response.request().method() === 'POST')
+  await page.getByRole('button', { name: 'Submit complaint' }).click()
+  expect((await (await submitted).json()).description).toBe(unicodeDescription)
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
   await expect(page.getByText('Complaint submitted successfully.')).toBeVisible()
   const caseUrl = page.url()
@@ -283,7 +317,7 @@ test('creates a case, finds it, submits evidence, and denies access to another c
   try {
     const stranger = await otherContext.newPage()
     await stranger.goto(new URL('/login', caseUrl).href)
-    await expect(stranger.getByRole('heading', { name: 'Login' })).toBeVisible()
+    await expect(stranger.getByRole('heading', { name: 'User Portal' })).toBeVisible()
     await signIn(stranger, other)
     await expect(stranger).toHaveURL(new RegExp(`${root}$`))
     await stranger.goto(caseUrl)

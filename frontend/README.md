@@ -54,7 +54,8 @@ The administrator workspace provides system statistics, account management,
 investigator workload, case updates, investigator assignments, evidence
 oversight, and read-only audit logs. The backend prevents administrators from
 changing their own role or account status. Account deactivation revokes
-sessions, while changes to an account's role apply to its existing sessions.
+sessions. Role changes also revoke existing sessions, so an active account must
+sign in again to use its updated role.
 
 Assignment coverage and investigator workload load on demand and use at most
 the 24 most recently submitted cases, with that limit identified in the

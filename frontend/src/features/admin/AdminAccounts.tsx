@@ -14,8 +14,9 @@ import { AdminPagination, AdminResult, adminPageSize } from './AdminControls'
 import { adminRoot, assignmentSummaryLimit, createAccount, listAccounts, recentAssignmentRows, roles, updateAccount } from './admin-api'
 import type { Account } from './admin-api'
 
-function RoleOptions() {
-  return <>{Object.entries(roles).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</>
+function RoleOptions({ includeAdmin = false }: { includeAdmin?: boolean }) {
+  return <>{Object.entries(roles).filter(([value]) => includeAdmin || value !== 'admin')
+    .map(([value, label]) => <option value={value} key={value}>{label}</option>)}</>
 }
 
 function AccountDialog({ account, investigator, onSaved }: {
@@ -66,7 +67,7 @@ function AccountDialog({ account, investigator, onSaved }: {
     if (!busy) { setError(''); setOpen(value) }
   }} trigger={<Button>{title}</Button>}
     description={account
-      ? `Changes apply to ${account.full_name}. Deactivation revokes the account’s sessions. Role changes apply to existing sessions.`
+      ? `Changes apply to ${account.full_name}. Deactivation and role changes revoke existing sessions. An active account must sign in again after a role change.`
       : 'Review the selected role before confirming. The account will be active immediately.'}>
     <form className="case-form" onSubmit={event => void save(event)} aria-busy={busy}>
       {!account && <>
@@ -109,7 +110,7 @@ export function AdminAccounts({ investigators = false }: { investigators?: boole
     <div className="case-filters investigation-filters">
       <Input label="Search accounts" type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(0) }} />
       {!investigators && <Select label="Role" value={role} onChange={event => { setRole(event.target.value); setPage(0) }}>
-        <option value="">All roles</option><RoleOptions />
+        <option value="">All roles</option><RoleOptions includeAdmin />
       </Select>}
       <Select label="Account status" value={status} onChange={event => { setStatus(event.target.value); setPage(0) }}>
         <option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
@@ -179,7 +180,7 @@ export function AdminAccountDetails({ id, current, investigators }: { id: string
       if (!user) return <EmptyState title="Account unavailable" description="Return to the account list to find the current record." />
       return <>
         <header className="case-heading"><div><h1>{user.full_name}</h1><p>{roles[user.role]} account</p></div>
-          {user.id !== current.id && <AccountDialog account={user}
+          {user.id !== current.id && user.role !== 'admin' && <AccountDialog account={user}
             onSaved={updated => {
               if (investigators && updated.role !== 'investigator') {
                 void navigate(`${adminRoot}/users/${id}`, { replace: true })

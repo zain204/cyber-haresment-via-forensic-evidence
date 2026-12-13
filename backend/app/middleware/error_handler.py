@@ -9,14 +9,14 @@ logger = logging.getLogger("app.errors")
 
 
 class ErrorHandlingMiddleware(BaseHTTPMiddleware):
-    """Turn unexpected exceptions into a safe 500 response. Details go to the log only."""
+    """Return generic errors and log only a request ID and exception type."""
 
     async def dispatch(self, request: Request, call_next):
         try:
             return await call_next(request)
-        except Exception:
+        except Exception as exc:
             request_id = getattr(request.state, "request_id", None)
-            logger.exception("Unhandled error (request %s)", request_id)
+            logger.error("Unhandled error request_id=%s error_type=%s", request_id, type(exc).__name__)
             return JSONResponse(
                 status_code=500,
                 content={"detail": "Internal server error", "request_id": request_id},

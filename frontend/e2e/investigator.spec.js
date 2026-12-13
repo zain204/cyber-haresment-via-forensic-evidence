@@ -31,7 +31,8 @@ async function bearer(request, account) {
     response = await signIn()
   }
   expect(response.status()).toBe(200)
-  return { Authorization: `Bearer ${(await response.json()).access_token}` }
+  const tokens = await response.json()
+  return { headers: { Authorization: `Bearer ${tokens.access_token}` }, refreshToken: tokens.refresh_token }
 }
 
 test('investigates assigned cases and preserves evidence authorization and custody', async ({ page, browser, request }) => {
@@ -41,7 +42,7 @@ test('investigates assigned cases and preserves evidence authorization and custo
   test.skip(!admin.email || !admin.password || !investigator.email || !investigator.password, 'Synthetic role accounts are required.')
   const label = `Synthetic investigation ${randomUUID().slice(0, 8)}`
   const complainant = { email: `case-${randomUUID()}@example.org`, password: `Synthetic-${randomUUID()}` }
-  const adminHeaders = await bearer(request, admin)
+  const { headers: adminHeaders, refreshToken: adminRefresh } = await bearer(request, admin)
   let assignedTo
   const limit = 200
   for (let offset = 0; !assignedTo; offset += limit) {
@@ -58,7 +59,7 @@ test('investigates assigned cases and preserves evidence authorization and custo
   })
   expect(created.status()).toBe(201)
   const owner = await created.json()
-  const complainantHeaders = await bearer(request, complainant)
+  const { headers: complainantHeaders } = await bearer(request, complainant)
 
   async function makeCase(title, assigned = true) {
     const response = await request.post('/api/v1/cases', {
@@ -90,6 +91,7 @@ test('investigates assigned cases and preserves evidence authorization and custo
   }
   await seedEvidence(target)
   const deniedFile = await seedEvidence(excluded)
+  expect((await request.post('/api/v1/auth/logout', { data: { refresh_token: adminRefresh } })).status()).toBe(200)
 
   const browserErrors = []
   page.on('pageerror', error => browserErrors.push(error.name))
@@ -97,11 +99,12 @@ test('investigates assigned cases and preserves evidence authorization and custo
     if (message.type() === 'error' && !/status of (401|404|409|429)/.test(message.text())) browserErrors.push(message.text())
   })
   await page.goto('/login')
+  await page.getByText('Investigator', { exact: true }).click()
   await page.getByRole('textbox', { name: 'Email address' }).fill(investigator.email)
   await page.getByLabel('Password', { exact: true }).fill(investigator.password)
   async function signIn() {
     const login = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login'))
-    await page.getByRole('button', { name: 'Login', exact: true }).click()
+    await page.getByRole('button', { name: 'Secure Investigator Login' }).click()
     return login
   }
   let login = await signIn()

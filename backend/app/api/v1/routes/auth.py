@@ -1,12 +1,15 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.api import browser_session
 from app.api.dependencies import DbSession, get_client_ip, get_user_agent
+from app.core.constants import UserRole
 from app.schemas.auth import (
     AccessTokenResponse,
+    AdminSetupAvailability,
+    AdminSetupRequest,
     LogoutRequest,
     MessageResponse,
     RefreshRequest,
@@ -26,12 +29,27 @@ def register(data: RegisterRequest, request: Request, db: DbSession):
     )
 
 
+@router.get("/admin-setup", response_model=AdminSetupAvailability)
+def admin_setup_availability(response: Response, db: DbSession):
+    response.headers["Cache-Control"] = "no-store"
+    return auth_service.admin_setup_availability(db)
+
+
+@router.post("/admin-setup", status_code=status.HTTP_201_CREATED, response_model=MessageResponse)
+def register_admin(data: AdminSetupRequest, request: Request, response: Response, db: DbSession):
+    browser_session.is_browser_session(request)
+    auth_service.register_admin(db, data, get_client_ip(request), get_user_agent(request))
+    response.headers["Cache-Control"] = "no-store"
+    return MessageResponse(message="Administrator account created. Sign in to continue.")
+
+
 @router.post("/login", response_model=TokenResponse | AccessTokenResponse)
 def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     request: Request,
     response: Response,
     db: DbSession,
+    portal: Annotated[UserRole | None, Form()] = None,
 ):
     # "username" holds the email (OAuth2 form standard)
     browser = browser_session.is_browser_session(request)
@@ -42,6 +60,7 @@ def login(
         ip_address=get_client_ip(request),
         user_agent=get_user_agent(request),
         previous_browser_token=browser_session.browser_refresh_token(request) if browser else None,
+        expected_role=portal,
     )
     return browser_session.set_browser_session(response, tokens) if browser else tokens
 

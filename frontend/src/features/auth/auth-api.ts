@@ -18,6 +18,14 @@ export interface Registration extends Credentials {
   phone: string
 }
 
+export interface AdminRegistration extends Credentials {
+  full_name: string
+  confirm_password: string
+  setup_key: string
+}
+
+export type AdminSetupState = 'available' | 'closed' | 'unconfigured'
+
 export type AuthField = keyof Registration
 export type FieldErrors = Partial<Record<AuthField, string>>
 
@@ -26,6 +34,18 @@ export interface Session {
   expiresAt: number
   user: CurrentUser
 }
+
+export interface AdminProfileChanges {
+  full_name?: string
+  email?: string
+  current_password?: string
+  new_password?: string
+  confirm_password?: string
+}
+
+export type AdminProfileResult =
+  | { reauthentication_required: true; user: null }
+  | { reauthentication_required: false; user: CurrentUser }
 
 const browserHeaders = { 'X-CHFS-Session': 'browser' }
 const validationMessages: Record<AuthField, string> = {
@@ -38,7 +58,7 @@ let cookieQueue = Promise.resolve()
 let activeRefresh: Promise<Session> | undefined
 
 export class AuthApiError extends Error {
-  constructor(readonly status: number, readonly fields: FieldErrors = {}) {
+  constructor(readonly status: number, readonly fields: FieldErrors = {}, readonly code?: string) {
     super('Authentication request failed.')
   }
 }
@@ -81,7 +101,10 @@ function apiResponse(path: string, { timeoutMs, ...options }: ApiRequestOptions)
 export async function request(path: string, options: ApiRequestOptions): Promise<unknown> {
   const response = await apiResponse(path, options)
   const body: unknown = await response.json().catch(() => null)
-  if (!response.ok) throw new AuthApiError(response.status, validationErrors(body))
+  if (!response.ok) {
+    const code = record(record(body).detail).code
+    throw new AuthApiError(response.status, validationErrors(body), typeof code === 'string' ? code : undefined)
+  }
   return body
 }
 
@@ -129,11 +152,19 @@ async function establishSession(path: '/auth/login' | '/auth/refresh', body?: UR
   } satisfies Session
 }
 
-export function login(credentials: Credentials) {
-  return withCookieLock(() => establishSession('/auth/login', new URLSearchParams({
-    username: credentials.email,
-    password: credentials.password,
-  })))
+export function login(credentials: Credentials, role: UserRole) {
+  return withCookieLock(async () => {
+    const session = await establishSession('/auth/login', new URLSearchParams({
+      username: credentials.email,
+      password: credentials.password,
+      portal: role,
+    }))
+    if (session.user.role !== role) {
+      await clearBrowserSession()
+      throw new AuthApiError(401)
+    }
+    return session
+  })
 }
 
 export async function register(data: Registration) {
@@ -144,6 +175,20 @@ export async function register(data: Registration) {
   })
 }
 
+export async function adminSetupState(signal: AbortSignal): Promise<AdminSetupState> {
+  const { state } = record(await request('/auth/admin-setup', { signal }))
+  if (state === 'available' || state === 'closed' || state === 'unconfigured') return state
+  throw new Error('The administrator setup response was invalid.')
+}
+
+export async function registerAdmin(data: AdminRegistration) {
+  await request('/auth/admin-setup', {
+    method: 'POST',
+    headers: { ...browserHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+}
+
 export function refresh() {
   activeRefresh ??= withCookieLock(() => establishSession('/auth/refresh')).finally(() => {
     activeRefresh = undefined
@@ -151,12 +196,25 @@ export function refresh() {
   return activeRefresh
 }
 
-export function logout() {
-  return withCookieLock(() => request('/auth/logout', {
+function clearBrowserSession() {
+  return request('/auth/logout', {
     method: 'POST',
     headers: browserHeaders,
     credentials: 'same-origin',
-  }))
+  })
+}
+
+export function logout() {
+  return withCookieLock(clearBrowserSession)
+}
+
+export function saveAdminProfile(accessToken: string, changes: AdminProfileChanges) {
+  return withCookieLock(async () => await request('/admin/profile', {
+    method: 'PATCH',
+    headers: { ...browserHeaders, Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(changes),
+  }) as AdminProfileResult)
 }
 
 export function workspacePath(role: UserRole) {

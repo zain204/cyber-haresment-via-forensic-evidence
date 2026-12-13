@@ -19,9 +19,10 @@ test('manages accounts, cases, investigator assignments, evidence and audit even
   })
   const pendingLogin = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login') && response.ok())
   await page.goto('/login')
+  await page.getByText('Admin', { exact: true }).click()
   await page.getByRole('textbox', { name: 'Email address' }).fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Login', exact: true }).click()
+  await page.getByRole('button', { name: 'Secure Admin Login' }).click()
   const headers = { Authorization: `Bearer ${(await (await pendingLogin).json()).access_token}` }
   await expect(page.getByRole('heading', { name: 'Administrator workspace' })).toBeVisible()
   const assertStatus = async (pending, status) => {

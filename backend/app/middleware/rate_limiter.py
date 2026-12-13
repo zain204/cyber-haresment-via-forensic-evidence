@@ -77,12 +77,19 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         ):
             return await call_next(request)
 
-        group, limit = _rule_for(path.rstrip("/"))
+        path = path.rstrip("/")
+        group, limit = _rule_for(path)
+        if path == "/api/v1/auth/admin-setup" and request.method == "POST":
+            group, limit = "admin-setup", settings.RATE_LIMIT_REGISTER_PER_MINUTE
         client_ip = request.client.host if request.client else "unknown"
 
         allowed, retry_after = self.limiter.check((client_ip, group), limit)
         if not allowed:
-            logger.warning("Rate limit exceeded: group=%s ip=%s", group, client_ip)
+            logger.warning(
+                "Rate limit exceeded: group=%s request_id=%s",
+                group,
+                getattr(request.state, "request_id", None),
+            )
             return JSONResponse(
                 status_code=429,
                 content={"detail": "Too many requests. Please try again later."},

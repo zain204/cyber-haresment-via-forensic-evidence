@@ -67,7 +67,7 @@ export interface CustodyRecord {
   id: string
   action: string
   created_at: string
-  performed_by: string | null
+  performed_by?: string | null
   description: string | null
 }
 

@@ -24,6 +24,23 @@ test('offers keyboard access to the landing content and links to the account rou
   await expect(access.getByText('Create a complainant account or sign in to submit a complaint and track its status.')).toBeVisible()
 })
 
+test('desktop landing links reach every section and the footer returns to the top', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Main navigation' })
+  for (const [label, fragment] of [
+    ['About', 'about'], ['Features', 'features'], ['How it works', 'workflow'],
+    ['Evidence', 'evidence-protection'], ['Privacy', 'privacy'],
+  ]) {
+    await nav.getByRole('link', { name: label, exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`#${fragment}$`))
+    await expect(page.locator(`#${fragment}`)).toBeVisible()
+  }
+  await page.getByRole('link', { name: 'Back to top' }).click()
+  await expect(page).toHaveURL(/#top$/)
+  await expect(page.getByRole('heading', { level: 1 })).toBeInViewport()
+})
+
 test('mobile navigation supports keyboard selection and moves to its section', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })

@@ -5,9 +5,10 @@ from app.core.constants import UserRole
 from app.core.security import hash_password
 from app.models.user import User
 from app.repositories import user_repository
+from app.services import audit_service
 
 
-def create_user(
+def _new_user(
     db: Session,
     *,
     full_name: str,
@@ -22,7 +23,7 @@ def create_user(
             status_code=status.HTTP_409_CONFLICT,
             detail="A user with this email already exists",
         )
-    user = user_repository.create(
+    return user_repository.create(
         db,
         full_name=full_name.strip(),
         email=email,
@@ -30,6 +31,34 @@ def create_user(
         phone=phone,
         role=role,
     )
+
+
+def create_user(
+    db: Session,
+    *,
+    full_name: str,
+    email: str,
+    password: str,
+    role: UserRole,
+    phone: str | None = None,
+) -> User:
+    if role == UserRole.ADMIN:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Use initial administrator setup")
+    user = _new_user(db, full_name=full_name, email=email, password=password, role=role, phone=phone)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def create_initial_admin(
+    db: Session, *, full_name: str, email: str, password: str,
+    ip_address: str | None = None, user_agent: str | None = None,
+) -> User:
+    user_repository.lock_admin_provisioning(db)
+    if user_repository.administrator_count(db):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail={"code": "admin_setup_closed"})
+    user = _new_user(db, full_name=full_name, email=email, password=password, role=UserRole.ADMIN)
+    audit_service.log_event(db, "auth.admin_setup", user_id=user.id, ip_address=ip_address, user_agent=user_agent)
     db.commit()
     db.refresh(user)
     return user
