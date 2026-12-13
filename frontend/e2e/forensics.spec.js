@@ -41,11 +41,15 @@ test('inspects evidence, records custody, handles unavailable AI and verifies th
   })
   await page.goto('/login')
   await page.getByText('Admin', { exact: true }).click()
-  await page.getByRole('textbox', { name: 'Email address' }).fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(password)
+  const portal = page.getByRole('region', { name: 'Administrator Portal', exact: true })
+  const loginButton = portal.getByRole('button', { name: 'Secure Admin Login' })
+  await expect(loginButton).toBeVisible()
+  await expect(loginButton).toBeEnabled()
+  await portal.getByRole('textbox', { name: 'Email address' }).fill(email)
+  await portal.getByLabel('Password', { exact: true }).fill(password)
   const session = await loginWithRetry(async () => {
     const response = page.waitForResponse(item => item.url().endsWith('/api/v1/auth/login') && item.request().method() === 'POST')
-    await page.getByRole('button', { name: 'Secure Admin Login' }).click()
+    await loginButton.click()
     return response
   })
   const headers = { Authorization: `Bearer ${session.access_token}` }

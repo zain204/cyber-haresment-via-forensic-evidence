@@ -17,12 +17,16 @@ test('manages accounts, cases, investigator assignments, evidence and audit even
   page.on('console', message => {
     if (message.type() === 'error' && !/status of (400|401|403|404|409)/.test(message.text())) errors.push(message.text())
   })
-  const pendingLogin = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login') && response.ok())
   await page.goto('/login')
   await page.getByText('Admin', { exact: true }).click()
-  await page.getByRole('textbox', { name: 'Email address' }).fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Secure Admin Login' }).click()
+  const portal = page.getByRole('region', { name: 'Administrator Portal', exact: true })
+  const loginButton = portal.getByRole('button', { name: 'Secure Admin Login' })
+  await expect(loginButton).toBeVisible()
+  await expect(loginButton).toBeEnabled()
+  await portal.getByRole('textbox', { name: 'Email address' }).fill(email)
+  await portal.getByLabel('Password', { exact: true }).fill(password)
+  const pendingLogin = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login') && response.ok())
+  await loginButton.click()
   const headers = { Authorization: `Bearer ${(await (await pendingLogin).json()).access_token}` }
   await expect(page.getByRole('heading', { name: 'Administrator workspace' })).toBeVisible()
   const assertStatus = async (pending, status) => {
