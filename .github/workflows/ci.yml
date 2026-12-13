@@ -1,0 +1,181 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: Backend and browser regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # Bootstrap over the container socket, then switch TCP to SCRAM before testing.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - '127.0.0.1:5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Provision isolated PostgreSQL databases
+        shell: bash
+        run: |
+          set -euo pipefail
+          container='${{ job.services.postgres.id }}'
+          password="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          printf '::add-mask::%s\n' "$password"
+
+          docker exec -u postgres -i "$container" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 <<SQL
+          CREATE ROLE ci_runner LOGIN PASSWORD '$password';
+          CREATE DATABASE forensic_ci_test OWNER ci_runner;
+          CREATE DATABASE forensic_ci_browser OWNER ci_runner;
+          SQL
+
+          docker exec -u postgres -i "$container" sh -c 'cat > "$PGDATA/pg_hba.conf"' <<'HBA'
+          local all postgres peer
+          host all ci_runner all scram-sha-256
+          HBA
+          docker exec -u postgres "$container" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c 'SELECT pg_reload_conf()'
+
+          test_url="postgresql+psycopg2://ci_runner:${password}@127.0.0.1:5432/forensic_ci_test"
+          browser_url="postgresql+psycopg2://ci_runner:${password}@127.0.0.1:5432/forensic_ci_browser"
+          printf '::add-mask::%s\n' "$test_url" "$browser_url"
+          printf 'TEST_DATABASE_URL=%s\nDATABASE_URL=%s\n' "$test_url" "$browser_url" >> "$GITHUB_ENV"
+
+      - name: Install backend test dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+
+      - name: Run backend pytest suite
+        working-directory: backend
+        run: python -m pytest -q
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Check types and lint frontend
+        working-directory: frontend
+        run: |
+          npm run typecheck
+          npm run lint
+
+      - name: Build frontend for production
+        working-directory: frontend
+        run: npm run build
+
+      - name: Install Chrome for Playwright
+        working-directory: frontend
+        run: npx --no-install playwright install --with-deps chrome
+
+      - name: Run Playwright against the built frontend and isolated backend
+        shell: bash
+        env:
+          CHFS_AUTH_E2E: '1'
+          CHFS_EXPECT_BUILT_CSP: '1'
+          CHFS_E2E_ADMIN_EMAIL: ci-administrator@example.org
+          CHFS_E2E_INVESTIGATOR_EMAIL: ci-investigator@example.org
+          DEBUG: 'true'
+          CORS_ORIGINS: '["http://localhost:5173"]'
+          AUTH_BROWSER_ORIGINS: '["http://localhost:5173"]'
+          AI_SERVICE_URL: http://127.0.0.1:9
+          # One browser worker exercises many synthetic accounts from the same loopback IP.
+          RATE_LIMIT_LOGIN_PER_MINUTE: '120'
+          RATE_LIMIT_REGISTER_PER_MINUTE: '30'
+        run: |
+          set -euo pipefail
+          secret_key="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          encryption_key="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          setup_key="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          admin_password="A9-$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          investigator_password="A9-$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          printf '::add-mask::%s\n' "$secret_key" "$encryption_key" "$setup_key" "$admin_password" "$investigator_password"
+          export SECRET_KEY="$secret_key" ENCRYPTION_KEY="$encryption_key" ADMIN_SETUP_KEY="$setup_key"
+          export CHFS_E2E_SETUP_KEY="$setup_key" CHFS_E2E_ADMIN_PASSWORD="$admin_password"
+          export CHFS_E2E_INVESTIGATOR_PASSWORD="$investigator_password"
+
+          cd backend
+          python -m alembic upgrade head
+          python - <<'PY'
+          import os
+
+          import app.models
+          from app.core.constants import UserRole
+          from app.core.database import SessionLocal
+          from app.services.user_service import create_user
+
+          # The first browser test provisions the administrator through the setup page.
+          with SessionLocal() as db:
+              create_user(
+                  db,
+                  full_name="CI Investigator",
+                  email=os.environ["CHFS_E2E_INVESTIGATOR_EMAIL"],
+                  password=os.environ["CHFS_E2E_INVESTIGATOR_PASSWORD"],
+                  role=UserRole.INVESTIGATOR,
+              )
+          PY
+
+          python - <<'PY' > "$RUNNER_TEMP/ci-backend.log" 2>&1 &
+          import os
+          from pathlib import Path
+
+          import uvicorn
+          from app.core import storage
+
+          storage_root = Path(os.environ["RUNNER_TEMP"]) / "ci-forensic-storage"
+          storage.EVIDENCE_DIR = storage_root / "evidence"
+          storage.REPORTS_DIR = storage_root / "reports"
+          uvicorn.run("app.main:app", host="127.0.0.1", port=8000, server_header=False)
+          PY
+          backend_pid=$!
+          trap 'kill "$backend_pid" 2>/dev/null || true' EXIT
+
+          cd ../frontend
+          npm run preview -- --host localhost --port 5173 --strictPort > "$RUNNER_TEMP/ci-frontend.log" 2>&1 &
+          frontend_pid=$!
+          trap 'kill "$frontend_pid" "$backend_pid" 2>/dev/null || true' EXIT
+
+          for attempt in {1..30}; do
+            if curl --fail --silent --max-time 2 http://127.0.0.1:8000/health/db > /dev/null \
+              && curl --fail --silent --max-time 2 http://localhost:5173/api/v1/auth/admin-setup > /dev/null; then
+              break
+            fi
+            if [[ "$attempt" == 30 ]] || ! kill -0 "$backend_pid" "$frontend_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/ci-backend.log" "$RUNNER_TEMP/ci-frontend.log"
+              exit 1
+            fi
+            sleep 1
+          done
+
+          npm run test:e2e -- --workers=1 --reporter=list
