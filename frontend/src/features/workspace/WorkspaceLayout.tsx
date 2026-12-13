@@ -1,15 +1,19 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import {
-  ArrowUpRight, ChevronRight, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Shield, X,
+  ArrowUpRight, ChevronRight, ClipboardList, FilePlus2, FolderOpen, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Shield, UserRound, UsersRound, X,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Badge } from '../../components/ui/Surfaces'
 import { ThemeToggle } from '../../theme/ThemeToggle'
 import type { Theme } from '../../theme/theme'
+import { adminRoot } from '../admin/admin-api'
 import { workspacePath } from '../auth/auth-api'
 import type { CurrentUser, UserRole } from '../auth/auth-api'
+import { caseRoot } from '../complainant/cases-api'
+import { investigationRoot } from '../investigator/investigation-api'
 import { WorkspaceOverview } from './WorkspaceOverview'
 import { workspaceRoles } from './workspace-roles'
 
@@ -21,6 +25,22 @@ function WorkspaceNavigation({ role, onNavigate }: { role: UserRole; onNavigate?
           <LayoutGrid size={19} aria-hidden="true" />
           <span>Overview</span>
         </NavLink>
+        {role === 'complainant' && <>
+          <NavLink to={caseRoot} end onClick={onNavigate} title="My cases"><FolderOpen size={19} aria-hidden="true" /><span>My cases</span></NavLink>
+          <NavLink to={`${caseRoot}/new`} onClick={onNavigate} title="New complaint"><FilePlus2 size={19} aria-hidden="true" /><span>New complaint</span></NavLink>
+          <NavLink to="/workspace/complainant/profile" onClick={onNavigate} title="Profile"><UserRound size={19} aria-hidden="true" /><span>Profile</span></NavLink>
+        </>}
+        {role === 'investigator' && <>
+          <NavLink to={investigationRoot} onClick={onNavigate} title="Assigned cases"><FolderOpen size={19} aria-hidden="true" /><span>Assigned cases</span></NavLink>
+          <NavLink to="/workspace/investigator/profile" onClick={onNavigate} title="Profile"><UserRound size={19} aria-hidden="true" /><span>Profile</span></NavLink>
+        </>}
+        {role === 'admin' && <>
+          <NavLink to={`${adminRoot}/users`} title="Users" onClick={onNavigate}><UsersRound size={19} aria-hidden="true" /><span>Users</span></NavLink>
+          <NavLink to={`${adminRoot}/investigators`} title="Investigators" onClick={onNavigate}><Shield size={19} aria-hidden="true" /><span>Investigators</span></NavLink>
+          <NavLink to={`${adminRoot}/cases`} title="Cases" onClick={onNavigate}><FolderOpen size={19} aria-hidden="true" /><span>Cases</span></NavLink>
+          <NavLink to={`${adminRoot}/audit`} title="Audit logs" onClick={onNavigate}><ClipboardList size={19} aria-hidden="true" /><span>Audit logs</span></NavLink>
+          <NavLink to={`${adminRoot}/profile`} title="Profile" onClick={onNavigate}><UserRound size={19} aria-hidden="true" /><span>Profile</span></NavLink>
+        </>}
       </nav>
       <Link to="/" className="workspace-navigation__public" onClick={onNavigate} title="Public site">
         <ArrowUpRight size={19} aria-hidden="true" />
@@ -72,10 +92,23 @@ interface WorkspaceLayoutProps {
   theme: Theme
   onThemeChange: (theme: Theme) => void
   signOut: () => Promise<void>
+  section?: string
+  children?: ReactNode
 }
 
-export function WorkspaceLayout({ user, theme, onThemeChange, signOut }: WorkspaceLayoutProps) {
+export function WorkspaceLayout({ user, theme, onThemeChange, signOut, section, children }: WorkspaceLayoutProps) {
   const [collapsed, setCollapsed] = useState(false)
+  const { pathname } = useLocation()
+  const previousPath = useRef(pathname)
+  const main = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (previousPath.current === pathname) return
+    previousPath.current = pathname
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    // Radix restores the drawer trigger on close before focus moves to the next screen.
+    const frame = requestAnimationFrame(() => main.current?.focus({ preventScroll: true }))
+    return () => cancelAnimationFrame(frame)
+  }, [pathname])
   const label = workspaceRoles[user.role].label
   const CollapseIcon = collapsed ? PanelLeftOpen : PanelLeftClose
 
@@ -108,7 +141,7 @@ export function WorkspaceLayout({ user, theme, onThemeChange, signOut }: Workspa
             <nav className="workspace-breadcrumb" aria-label="Breadcrumb">
               <ol>
                 <li>{label}</li>
-                <li><ChevronRight size={15} aria-hidden="true" /><span aria-current="page">Overview</span></li>
+                <li><ChevronRight size={15} aria-hidden="true" /><span aria-current="page">{section ?? 'Overview'}</span></li>
               </ol>
             </nav>
           </div>
@@ -126,8 +159,8 @@ export function WorkspaceLayout({ user, theme, onThemeChange, signOut }: Workspa
           </div>
         </header>
 
-        <main className="workspace-main" id="workspace-content" tabIndex={-1}>
-          <WorkspaceOverview user={user} />
+        <main ref={main} className="workspace-main" id="workspace-content" tabIndex={-1}>
+          {children ? <div className="case-workspace">{children}</div> : <WorkspaceOverview user={user} />}
         </main>
       </div>
     </div>

@@ -3,6 +3,8 @@ export type UserRole = 'admin' | 'investigator' | 'complainant'
 export interface CurrentUser {
   id: string
   full_name: string
+  email: string
+  phone: string | null
   role: UserRole
 }
 
@@ -62,17 +64,34 @@ function validationErrors(data: unknown): FieldErrors {
   return errors
 }
 
-async function request(path: string, options: RequestInit): Promise<unknown> {
-  const response = await fetch(`/api/v1${path}`, {
+export type ApiRequestOptions = RequestInit & { timeoutMs?: number }
+
+function apiResponse(path: string, { timeoutMs, ...options }: ApiRequestOptions) {
+  return fetch(`/api/v1${path}`, {
     cache: 'no-store',
     redirect: 'error',
-    signal: AbortSignal.timeout(12000),
     credentials: 'omit',
     ...options,
+    signal: options.signal
+      ? AbortSignal.any([options.signal, AbortSignal.timeout(timeoutMs ?? 30000)])
+      : AbortSignal.timeout(timeoutMs ?? 12000),
   })
+}
+
+export async function request(path: string, options: ApiRequestOptions): Promise<unknown> {
+  const response = await apiResponse(path, options)
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) throw new AuthApiError(response.status, validationErrors(body))
   return body
+}
+
+export async function requestFile(path: string, options: RequestInit): Promise<Blob> {
+  const response = await apiResponse(path, options)
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw new AuthApiError(response.status)
+  }
+  return response.blob()
 }
 
 async function withCookieLock<T>(action: () => Promise<T>): Promise<T> {
@@ -98,14 +117,15 @@ async function establishSession(path: '/auth/login' | '/auth/refresh', body?: UR
     headers: { Authorization: `Bearer ${tokens.access_token}` },
   }))
   if (
-    typeof user.id !== 'string' || typeof user.full_name !== 'string'
+    typeof user.id !== 'string' || typeof user.full_name !== 'string' || typeof user.email !== 'string'
+    || (user.phone !== null && typeof user.phone !== 'string')
     || (user.role !== 'admin' && user.role !== 'investigator' && user.role !== 'complainant')
   ) throw new Error('The account response was invalid.')
 
   return {
     accessToken: tokens.access_token,
     expiresAt: Date.now() + tokens.expires_in * 1000,
-    user: { id: user.id, full_name: user.full_name, role: user.role },
+    user: { id: user.id, full_name: user.full_name, email: user.email, phone: user.phone, role: user.role },
   } satisfies Session
 }
 

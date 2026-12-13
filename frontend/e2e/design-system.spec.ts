@@ -57,7 +57,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const tokens = await page.locator('html').evaluate(element => {
       const styles = getComputedStyle(element)
       return Object.fromEntries(
-        ['foreground', 'muted', 'headline-accent', 'canvas', 'primary', 'on-primary', 'focus']
+        ['foreground', 'muted', 'headline-accent', 'canvas', 'surface', 'primary', 'on-primary', 'focus', 'danger', 'warning', 'success']
           .map(token => [token, styles.getPropertyValue(`--${token}`).trim()]),
       )
     })
@@ -72,11 +72,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(contrast('headline-accent', 'canvas')).toBeGreaterThanOrEqual(4.5)
     expect(contrast('on-primary', 'primary')).toBeGreaterThanOrEqual(4.5)
     expect(contrast('focus', 'canvas')).toBeGreaterThanOrEqual(3)
+    for (const tone of ['danger', 'warning', 'success']) expect(contrast(tone, 'surface')).toBeGreaterThanOrEqual(4.5)
 
     const artwork = page.locator('.intro__visual img')
     await expect.poll(() => artwork.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBe(900)
 
-    for (const width of [1440, 1024, 768, 390, 320]) {
+    for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 })
       const overflows = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
       expect(overflows, `Horizontal overflow at ${width}px`).toBe(false)

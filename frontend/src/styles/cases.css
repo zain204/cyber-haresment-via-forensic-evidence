@@ -1,0 +1,154 @@
+.case-workspace, .case-form, .case-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.case-heading, .case-actions, .case-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.case-heading h1 {
+  font-size: clamp(1.85rem, 3.4vw, 3.2rem);
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+}
+
+.case-workspace > .case-heading:first-child {
+  padding-block-end: var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+
+.case-heading p, .case-panel > p, .evidence-item p, .case-activity time, .case-workspace td small {
+  color: var(--muted);
+}
+
+.case-heading p { margin-block: var(--space-2); }
+.case-panel { padding: clamp(1rem, 3vw, 1.75rem); }
+.case-panel h2, .case-workspace h2 { font-size: 1.18rem; }
+.case-stat-grid, .case-filters { display: grid; gap: var(--space-3); }
+.case-stat-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.case-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); align-items: start; }
+.case-stat { display: grid; align-content: space-between; gap: var(--space-2); padding: var(--space-4); color: var(--muted); }
+.case-stat strong { font-size: clamp(1.6rem, 2.2vw, 2rem); color: var(--foreground); font-variant-numeric: tabular-nums; }
+.case-workspace td small { display: block; }
+.case-workspace .ui-table :is(th, td) { min-inline-size: 7rem; }
+.case-workspace .ui-table td:first-child { min-inline-size: 11rem; }
+.case-workspace .ui-table td:last-child { min-inline-size: 9rem; }
+.case-description { white-space: pre-wrap; }
+.case-details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-3); margin: 0; }
+.case-details dt { font-weight: 650; }
+.case-details dd { margin: 0; color: var(--muted); }
+.evidence-list { display: grid; gap: var(--space-3); list-style: none; padding: 0; margin: 0; }
+.evidence-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: clamp(.875rem, 2vw, 1.25rem); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.evidence-item > .case-heading { align-items: start; }
+.evidence-item > .case-heading p { margin: var(--space-1) 0 0; font-size: var(--text-small); }
+.evidence-item > button { justify-self: start; }
+.case-activity { list-style: none; padding: 0; margin: 0; }
+.case-activity li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--border); text-transform: capitalize; }
+.case-workspace input[type='file'] { min-inline-size: 0; }
+.workspace-navigation nav { display: grid; gap: var(--space-1); }
+
+.investigation-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.investigation-stat { display: contents; }
+.investigation-actions, .investigation-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.investigation-confirm { flex-wrap: nowrap; align-items: start; }
+.investigation-confirm input { margin-block-start: .25em; }
+.investigation-file-details summary, .forensic-disclosure summary {
+  align-content: center;
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  cursor: pointer;
+  font-weight: 650;
+}
+.investigation-file-details[open] .case-details { margin-block-start: var(--space-2); }
+.custody-details { flex-basis: 100%; text-transform: none; }
+.custody-details p + p { margin-block-start: var(--space-1); }
+
+.admin-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+}
+
+.admin-chart { align-content: start; }
+.admin-chart dl, .admin-chart dd { margin: 0; }
+.admin-chart dl { display: grid; align-content: start; gap: var(--space-3); }
+.admin-chart dd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
+.admin-chart meter { inline-size: 100%; accent-color: var(--foreground); }
+.admin-chart meter::-webkit-meter-bar { background: var(--surface-raised); border-color: var(--border); }
+.admin-chart meter::-webkit-meter-optimum-value { background: var(--muted); }
+.admin-chart meter::-moz-meter-bar { background: var(--muted); }
+.admin-context { color: var(--muted); }
+
+.forensic-events {
+  display: grid;
+  gap: var(--space-3);
+  list-style: none;
+  margin: var(--space-2) 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--border-strong);
+}
+.forensic-events > li {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+.forensic-events > li::before {
+  position: absolute;
+  inset-block-start: 1.15rem;
+  inset-inline-start: calc(-1 * var(--space-3) - 5px);
+  inline-size: 7px;
+  block-size: 7px;
+  border: 1px solid var(--canvas);
+  border-radius: 50%;
+  background: var(--muted);
+  content: '';
+}
+.forensic-events time, .forensic-events li > p { color: var(--muted); }
+.forensic-disclosure > div:not([hidden]) { margin-block-start: var(--space-3); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .forensic-disclosure > div:not([hidden]) {
+    animation: forensic-reveal var(--duration-fast) var(--ease-out);
+  }
+}
+
+@keyframes forensic-reveal {
+  from { opacity: .75; transform: translateY(.25rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.forensic-hash { display: grid; justify-items: start; gap: var(--space-2); min-inline-size: 0; overflow-wrap: anywhere; }
+.forensic-hash code {
+  display: block;
+  max-inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--foreground);
+  background: var(--surface-raised);
+  font-size: var(--text-small);
+  user-select: all;
+}
+
+@media (max-width: 37rem) {
+  .case-filters, .investigation-columns { grid-template-columns: minmax(0, 1fr); }
+  .case-details { grid-template-columns: 1fr; gap: var(--space-1); }
+  .case-details dd + dt { margin-block-start: var(--space-3); }
+}

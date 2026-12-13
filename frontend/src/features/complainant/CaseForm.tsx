@@ -1,0 +1,59 @@
+import { useState } from 'react'
+import type { FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Button } from '../../components/ui/Button'
+import { Input, Textarea } from '../../components/ui/Fields'
+import { Card } from '../../components/ui/Surfaces'
+import { caseRoot, createCase } from './cases-api'
+import { useCaseMutation } from './useCaseResource'
+
+export function CaseForm() {
+  const navigate = useNavigate()
+  const { busy, error, submit } = useCaseMutation()
+  const [validation, setValidation] = useState({ title: '', description: '', date: '' })
+
+  async function submitComplaint(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const values = new FormData(form)
+    const title = String(values.get('title') ?? '').trim()
+    const description = String(values.get('description') ?? '').trim()
+    const accused = String(values.get('accused_identifier') ?? '').trim()
+    const date = String(values.get('incident_date') ?? '')
+    const incident = date ? new Date(date) : null
+    const errors = {
+      title: title.length < 5 || title.length > 200 ? 'Enter a title between 5 and 200 characters.' : '',
+      description: description.length < 10 || description.length > 5000 ? 'Enter a description between 10 and 5,000 characters.' : '',
+      date: incident && Number.isNaN(incident.getTime()) ? 'Enter a valid incident date and time.' : '',
+    }
+    setValidation(errors)
+    if (errors.title || errors.description || errors.date) {
+      const field = errors.title ? 'title' : errors.description ? 'description' : 'incident_date'
+      requestAnimationFrame(() => (form.elements.namedItem(field) as HTMLElement | null)?.focus())
+      return
+    }
+    const created = await submit((token, signal) => createCase(token, {
+      title, description, accused_identifier: accused || null, incident_date: incident?.toISOString() ?? null,
+    }, signal), 'The complaint could not be confirmed. Check My cases before submitting again.')
+    if (created) void navigate(`${caseRoot}/${created.id}`, { replace: true, state: { created: true } })
+  }
+
+  return (
+    <>
+      <header className="case-heading"><div><h1>Submit a complaint</h1><p>Tell us what happened. You can add evidence after creating the case.</p></div></header>
+      <Card className="case-panel">
+        <form className="case-form" noValidate aria-busy={busy} onSubmit={event => void submitComplaint(event)}>
+          <Input label="Complaint title" name="title" required maxLength={200} error={validation.title} />
+          <Textarea label="Description" name="description" required maxLength={5000} error={validation.description} />
+          <Input label="Account or identifier involved (optional)" name="accused_identifier" maxLength={255} />
+          <Input label="Incident date and time (optional)" name="incident_date" type="datetime-local" error={validation.date} />
+          {error && <p className="auth-notice" data-tone="error" role="alert">{error}</p>}
+          <div className="case-actions">
+            <Button type="submit" disabled={busy}>{busy ? 'Submitting…' : 'Submit complaint'}</Button>
+            <Link className="auth-link" to={caseRoot}>Cancel</Link>
+          </div>
+        </form>
+      </Card>
+    </>
+  )
+}

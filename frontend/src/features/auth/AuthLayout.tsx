@@ -21,7 +21,7 @@ export function AuthLayout({ theme, onThemeChange }: { theme: Theme; onThemeChan
       </header>
       <main className="layout-width auth-layout">
         <div className="auth-art" aria-hidden="true">
-          <img src="/forensic-shield.webp" alt="" width="900" height="900" />
+          <img src="/forensic-shield.webp" alt="" width="900" height="900" loading="lazy" decoding="async" />
         </div>
         <div className="auth-layout__content">
           {state.status === 'anonymous' || state.status === 'authenticated' ? <Outlet /> : <SessionFeedback />}

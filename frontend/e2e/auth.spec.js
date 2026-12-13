@@ -1,5 +1,7 @@
 import process from 'node:process'
+import { Buffer } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
+import { URL } from 'node:url'
 import { expect, test } from '@playwright/test'
 
 test.skip(process.env.CHFS_AUTH_E2E !== '1', 'Run against a verified disposable backend database.')
@@ -34,8 +36,9 @@ test('registers a complainant, validates credentials, refreshes and revokes the 
   await page.getByRole('textbox', { name: 'Full name' }).fill(profile.fullName)
   await page.getByRole('textbox', { name: 'Email address' }).fill(profile.email)
   await page.getByLabel('Password', { exact: true }).fill(profile.password)
-  await page.getByRole('button', { name: 'Show password' }).click()
+  await page.getByRole('button', { name: 'Show password' }).press('Enter')
   await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text')
+  await expect(page.getByRole('button', { name: 'Hide password' })).toBeFocused()
   await page.getByRole('button', { name: 'Hide password' }).click()
   await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'password')
   await page.getByRole('button', { name: 'Create account' }).click()
@@ -50,7 +53,7 @@ test('registers a complainant, validates credentials, refreshes and revokes the 
   expect('refresh_token' in tokenBody).toBe(false)
   await expect(page).toHaveURL(/\/workspace\/complainant$/)
   await expect(page.getByRole('heading', { name: 'Complainant workspace' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Personal cases' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link', { name: 'My cases' })).toBeVisible()
 
   await page.goto('/workspace/admin/audit')
   await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible()
@@ -83,7 +86,7 @@ test('registers a complainant, validates credentials, refreshes and revokes the 
 })
 
 for (const [role, title, permission] of [
-  ['admin', 'Administrator', 'User management'],
+  ['admin', 'Administrator', 'Users'],
   ['investigator', 'Investigator', 'Assigned cases'],
 ]) {
   test(`redirects a synthetic ${title.toLowerCase()} to the correct workspace`, async ({ page }) => {
@@ -97,11 +100,12 @@ for (const [role, title, permission] of [
     await signIn(page, { email, password })
     await expect(page).toHaveURL(new RegExp(`/workspace/${role}$`))
     await expect(page.getByRole('heading', { name: `${title} workspace` })).toBeVisible()
-    await expect(page.getByRole('heading', { name: permission })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Signed-in account' }).getByText(title, { exact: true })).toBeVisible()
-
     const navigation = page.getByRole('navigation', { name: 'Workspace navigation' })
-    await expect(navigation.getByRole('link')).toHaveCount(1)
+    await expect(navigation.getByRole('link', { name: permission, exact: true })).toBeVisible()
+    await navigation.getByRole('link', { name: 'Profile' }).click()
+    await expect(page.getByRole('region', { name: 'Signed-in account' }).getByText(title, { exact: true })).toBeVisible()
+    await navigation.getByRole('link', { name: 'Overview' }).click()
+    await expect(navigation.getByRole('link')).toHaveCount(role === 'investigator' ? 3 : 6)
     await expect(navigation.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByText('Overview')).toBeVisible()
     await page.getByRole('link', { name: 'Skip to workspace content' }).press('Enter')
@@ -140,7 +144,7 @@ for (const [role, title, permission] of [
         await page.getByRole('button', { name: new RegExp(`Switch to ${mode} mode`, 'i') }).click()
       }
       await expect(page.locator('html')).toHaveAttribute('data-theme', mode)
-      for (const width of [320, 768, 1440]) {
+      for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 })
         expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth)).toBe(false)
       }
@@ -185,9 +189,110 @@ test('auth forms fit mobile and desktop widths in both themes', async ({ page })
       await page.getByRole('button', { name: new RegExp(`Switch to ${mode} mode`, 'i') }).click()
     }
     await expect(page.locator('html')).toHaveAttribute('data-theme', mode)
+    for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth)).toBe(false)
+    }
+  }
+})
+
+test('creates a case, finds it, submits evidence, and denies access to another complainant', async ({ page, browser }) => {
+  test.setTimeout(90000)
+  const profile = account()
+  const other = account()
+  const root = '/workspace/complainant'
+  const title = 'Synthetic unwanted messages'
+  const content = 'Synthetic evidence for an isolated browser test.'
+  const errors = []
+  page.on('pageerror', error => errors.push(error.name))
+  page.on('console', message => {
+    if (message.type() === 'error' && !/Failed to load resource.*\b(401|404|409)\b/.test(message.text())) {
+      errors.push('Unexpected console error')
+    }
+  })
+  for (const user of [profile, other]) {
+    const response = await page.request.post('/api/v1/auth/register', {
+      data: { full_name: user.fullName, email: user.email, password: user.password },
+    })
+    expect(response.status()).toBe(201)
+  }
+
+  await page.goto('/login')
+  await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible()
+  const signedIn = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login') && response.ok())
+  await signIn(page, profile)
+  const { access_token: token } = await (await signedIn).json()
+  await expect(page.getByRole('heading', { name: 'Complainant workspace' })).toBeVisible()
+  await expect(page.getByText('No cases yet')).toBeVisible()
+  await page.getByRole('link', { name: 'Submit a complaint' }).click()
+  await page.getByRole('button', { name: 'Submit complaint' }).click()
+  await expect(page.getByLabel('Complaint title')).toBeFocused()
+  await page.getByLabel('Complaint title').fill(title)
+  await page.getByLabel('Description', { exact: true }).fill('Synthetic case description for access and evidence tests.')
+  await page.getByRole('button', { name: 'Submit complaint' }).click()
+  await expect(page.getByRole('heading', { name: title })).toBeVisible()
+  await expect(page.getByText('Complaint submitted successfully.')).toBeVisible()
+  const caseUrl = page.url()
+  await page.getByLabel('Source platform').selectOption('whatsapp')
+  await page.getByRole('button', { name: 'Upload evidence', exact: true }).click()
+  await expect(page.getByText('Choose a non-empty evidence file.')).toBeVisible()
+  const file = { name: 'synthetic.txt', mimeType: 'text/plain', buffer: Buffer.from(content) }
+  await page.getByLabel('Evidence file').setInputFiles(file)
+  await page.getByRole('button', { name: 'Upload evidence', exact: true }).click()
+  await expect(page.getByText('Evidence uploaded successfully.')).toBeVisible()
+  await expect(page.getByText('synthetic.txt', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'View custody history' }).click()
+  await expect(page.getByText('uploaded', { exact: true })).toBeVisible()
+  await page.getByLabel('Evidence file').setInputFiles(file)
+  await page.getByLabel('Source platform').selectOption('whatsapp')
+  await page.getByRole('button', { name: 'Upload evidence', exact: true }).click()
+  await expect(page.getByRole('alert')).toHaveText('The submission conflicts with the current case or an existing file.')
+
+  for (let index = 1; index <= 10; index += 1) {
+    const created = await page.request.post('/api/v1/cases', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { title: `Pagination sample ${index}`, description: 'Synthetic case for pagination coverage.' },
+    })
+    expect(created.status()).toBe(201)
+  }
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link', { name: 'My cases' }).click()
+  await expect(page.getByText('1–10 of 11')).toBeVisible()
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(page.getByText('11–11 of 11')).toBeVisible()
+  await expect(page.getByRole('link', { name: title })).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Search cases' }).fill('not present')
+  await expect(page.getByText('No matching cases')).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Search cases' }).fill('synthetic')
+  await page.getByLabel('Status', { exact: true }).selectOption('submitted')
+  await expect(page.getByRole('link', { name: title })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link', { name: 'Profile' }).click()
+  await expect(page.getByRole('heading', { name: 'Account profile' })).toBeVisible()
+  await expect(page.getByText(profile.email, { exact: true })).toBeVisible()
+  for (const mode of ['light', 'dark']) {
+    if (await page.locator('html').getAttribute('data-theme') !== mode) {
+      await page.getByRole('button', { name: new RegExp(`Switch to ${mode} mode`, 'i') }).click()
+    }
+    await expect(page.locator('html')).toHaveAttribute('data-theme', mode)
     for (const width of [320, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth)).toBe(false)
     }
   }
+
+  const otherContext = await browser.newContext()
+  try {
+    const stranger = await otherContext.newPage()
+    await stranger.goto(new URL('/login', caseUrl).href)
+    await expect(stranger.getByRole('heading', { name: 'Login' })).toBeVisible()
+    await signIn(stranger, other)
+    await expect(stranger).toHaveURL(new RegExp(`${root}$`))
+    await stranger.goto(caseUrl)
+    await expect(stranger.getByText('This record is unavailable to your account.')).toBeVisible()
+    await expect(stranger.getByText('synthetic.txt', { exact: true })).toHaveCount(0)
+  } finally {
+    await otherContext.close()
+  }
+  await page.getByRole('button', { name: 'Logout' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  expect(errors).toEqual([])
 })

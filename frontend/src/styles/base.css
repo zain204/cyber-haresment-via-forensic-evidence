@@ -109,8 +109,17 @@ button, a, input, select, textarea, [tabindex] {
   outline-offset: 4px;
 }
 
-:where(h1, h2, p) {
+:where(h1, h2, h3, p) {
   margin: 0;
+}
+
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 :where(code, kbd, samp) {

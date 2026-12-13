@@ -458,6 +458,8 @@ section[id] {
 }
 
 @media (max-width: 34rem) {
+  .intro .intro__actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .intro .intro__actions .ui-button { min-inline-size: 0; }
   .feature-grid {
     grid-template-columns: minmax(0, 1fr);
   }

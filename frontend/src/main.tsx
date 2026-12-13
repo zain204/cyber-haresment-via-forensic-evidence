@@ -7,6 +7,7 @@ import './styles/components.css'
 import './styles/landing.css'
 import './styles/auth.css'
 import './styles/workspace.css'
+import './styles/cases.css'
 
 const root = document.getElementById('root')
 

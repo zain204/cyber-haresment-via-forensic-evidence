@@ -1,9 +1,8 @@
-import { ArrowRight, Eye, EyeOff } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
-import { LoadingIndicator } from '../../components/ui/Feedback'
 import { Input } from '../../components/ui/Fields'
 import { AuthApiError, register, workspacePath } from './auth-api'
 import type { AuthField, FieldErrors, Registration } from './auth-api'
@@ -121,7 +120,6 @@ export function AuthPage({ registration = false }: { registration?: boolean }) {
         {registration && <Input label="Full name" name="full_name" autoComplete="name" error={errors.full_name} required />}
         <Input label="Email address" name="email" type="email" autoComplete="username" error={errors.email} required />
         {registration && <Input label="Phone number (optional)" name="phone" type="tel" autoComplete="tel" error={errors.phone} />}
-        <div className="auth-password">
           <Input
             id={passwordId}
             label="Password"
@@ -131,24 +129,19 @@ export function AuthPage({ registration = false }: { registration?: boolean }) {
             description={registration ? 'Use at least 8 characters, including a letter and a number. Maximum 72 bytes.' : undefined}
             error={errors.password}
             required
+            trailing={<Button variant="ghost" size="icon" className="auth-password__toggle"
+              aria-label={showPassword ? 'Hide password' : 'Show password'} aria-controls={passwordId}
+              onClick={() => setShowPassword(!showPassword)}>
+              <VisibilityIcon size={19} aria-hidden="true" />
+            </Button>}
           />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="auth-password__toggle"
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
-            aria-controls={passwordId}
-            onClick={() => setShowPassword(!showPassword)}
-          >
-            <VisibilityIcon size={19} aria-hidden="true" />
-          </Button>
-        </div>
         <Button type="submit" className="auth-submit" disabled={busy}>
           {busy
-            ? <LoadingIndicator label={registration ? 'Creating account' : 'Signing in'} />
+            ? <><LoaderCircle className="ui-spin" size={17} aria-hidden="true" />{registration ? 'Creating account…' : 'Signing in…'}</>
             : <>{registration ? 'Create account' : 'Login'} <ArrowRight size={17} aria-hidden="true" /></>}
         </Button>
       </form>
+      {busy && <span className="sr-only" role="status">{registration ? 'Creating account' : 'Signing in'}</span>}
       <p className="auth-switch">
         {registration ? 'Already have an account?' : 'Need a complainant account?'}{' '}
         <Link to={registration ? '/login' : '/register'}>

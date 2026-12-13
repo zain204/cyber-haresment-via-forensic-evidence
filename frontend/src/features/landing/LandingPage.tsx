@@ -32,11 +32,11 @@ export function LandingPage({ theme, onThemeChange }: LandingPageProps) {
                 Cyber-Harassment <span>Forensic System</span>
               </h1>
               <p>A dedicated space to document cyber harassment, preserve digital evidence, and support careful investigation.</p>
-              <div className="landing-actions">
+              <div className="landing-actions intro__actions">
                 <ButtonLink href="/register">
                   Report Cyber Harassment <ArrowRight size={17} aria-hidden="true" />
                 </ButtonLink>
-                <AccountButtons />
+                <ButtonLink variant="secondary" href="/login">Login</ButtonLink>
               </div>
             </div>
             <div className="intro__visual" aria-hidden="true">
@@ -61,7 +61,7 @@ export function LandingPage({ theme, onThemeChange }: LandingPageProps) {
           <div className="access-panel">
             <div>
               <h2 id="access-title">Reporting access</h2>
-              <p>Create a complainant account or sign in. Case submission is unavailable in this preview.</p>
+              <p>Create a complainant account or sign in to submit a complaint and track its status.</p>
             </div>
             <div className="landing-actions">
               <AccountButtons />

@@ -65,18 +65,11 @@
   gap: var(--space-3);
 }
 
-.auth-password {
-  position: relative;
-}
-
-.auth-password input {
-  padding-inline-end: 3rem;
-}
-
 .auth-password__toggle {
   position: absolute;
-  inset-block-start: calc(1.55em + var(--space-2));
-  inset-inline-end: 0;
+  inset-block-start: 50%;
+  inset-inline-end: 1px;
+  translate: 0 -50%;
 }
 
 .auth-submit {
@@ -94,9 +87,15 @@
   font-size: var(--text-small);
 }
 
-.auth-panel .auth-notice[data-tone='error'] {
-  border-color: var(--danger);
+.auth-notice[data-tone='error'] {
+  border-color: color-mix(in srgb, var(--danger) 72%, var(--border));
+  border-inline-start: 3px solid var(--danger);
   color: var(--danger);
+}
+
+.auth-notice[data-tone='success'] {
+  border-inline-start: 3px solid var(--success);
+  color: var(--success);
 }
 
 .auth-switch {

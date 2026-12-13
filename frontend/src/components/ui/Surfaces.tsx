@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ComponentPropsWithRef } from 'react'
 
 export function Card({ className = '', ...props }: ComponentPropsWithRef<'div'>) {
@@ -19,13 +19,32 @@ interface TableProps extends Omit<ComponentPropsWithRef<'table'>, 'title'> {
 
 export function Table({ children, caption, className = '', ...props }: TableProps) {
   const captionId = useId()
+  const hintId = useId()
+  const region = useRef<HTMLDivElement>(null)
+  const table = useRef<HTMLTableElement>(null)
+  const [overflow, setOverflow] = useState(false)
+
+  useEffect(() => {
+    const viewport = region.current
+    const content = table.current
+    if (!viewport || !content) return
+    const update = () => setOverflow(viewport.scrollWidth > viewport.clientWidth + 1)
+    const resize = new ResizeObserver(update)
+    resize.observe(viewport)
+    resize.observe(content)
+    return () => resize.disconnect()
+  }, [])
 
   return (
-    <div className="ui-table-container" role="region" aria-labelledby={captionId} tabIndex={0}>
-      <table {...props} className={`ui-table ${className}`}>
-        <caption id={captionId}>{caption}</caption>
-        {children}
-      </table>
+    <div className="ui-table-frame">
+      <p className="ui-table-hint" id={hintId} hidden={!overflow}>Scroll horizontally to see more columns.</p>
+      <div ref={region} className="ui-table-container" role="region" aria-labelledby={captionId}
+        aria-describedby={overflow ? hintId : undefined} tabIndex={overflow ? 0 : -1}>
+        <table {...props} ref={table} className={`ui-table ${className}`}>
+          <caption id={captionId}>{caption}</caption>
+          {children}
+        </table>
+      </div>
     </div>
   )
 }

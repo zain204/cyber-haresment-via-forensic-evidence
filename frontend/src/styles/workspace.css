@@ -1,5 +1,5 @@
 .workspace-shell {
-  --workspace-sidebar-width: 15.5rem;
+  --workspace-sidebar-width: clamp(12rem, 19vw, 15.5rem);
   display: grid;
   grid-template-columns: var(--workspace-sidebar-width) minmax(0, 1fr);
   min-block-size: 100svh;
@@ -74,6 +74,8 @@
   background: var(--surface);
   box-shadow: inset 2px 0 0 var(--foreground);
 }
+
+.workspace-navigation a[aria-current='page'] svg { color: var(--foreground); }
 
 .workspace-navigation__public {
   align-self: stretch;
@@ -177,6 +179,8 @@
   display: flex;
   inline-size: min(82vw, 19rem);
   flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   gap: var(--space-5);
   padding: var(--space-4);
   border-inline-end: 1px solid var(--border);

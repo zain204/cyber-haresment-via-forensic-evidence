@@ -21,6 +21,7 @@ test('offers keyboard access to the landing content and links to the account rou
   await expect(page.getByRole('link', { name: 'Report Cyber Harassment' })).toHaveAttribute('href', '/register')
   await expect(access.getByRole('link', { name: 'Login' })).toHaveAttribute('href', '/login')
   await expect(access.getByRole('link', { name: 'Register' })).toHaveAttribute('href', '/register')
+  await expect(access.getByText('Create a complainant account or sign in to submit a complaint and track its status.')).toBeVisible()
 })
 
 test('mobile navigation supports keyboard selection and moves to its section', async ({ page }) => {

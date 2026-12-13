@@ -32,19 +32,18 @@ function getDescriptions(id: string, details: FieldDetails, externalId?: string)
 }
 
 export function Input({
-  id, label, description, error, className = '', 'aria-describedby': describedBy, ...props
-}: ComponentPropsWithRef<'input'> & FieldDetails) {
+  id, label, description, error, className = '', trailing, 'aria-describedby': describedBy, ...props
+}: ComponentPropsWithRef<'input'> & FieldDetails & { trailing?: ReactNode }) {
   const generatedId = useId()
   const fieldId = id ?? generatedId
   const details = { label, description, error }
 
-  return (
-    <FieldFrame id={fieldId} {...details}>
-      <input {...props} id={fieldId} className={`ui-control ${className}`}
-        aria-invalid={error ? true : props['aria-invalid']}
-        aria-describedby={getDescriptions(fieldId, details, describedBy)} />
-    </FieldFrame>
-  )
+  const control = <input {...props} id={fieldId} className={`ui-control ${className}`}
+    aria-invalid={error ? true : props['aria-invalid']}
+    aria-describedby={getDescriptions(fieldId, details, describedBy)} />
+  return <FieldFrame id={fieldId} {...details}>
+    {trailing ? <div className="ui-field__with-action">{control}{trailing}</div> : control}
+  </FieldFrame>
 }
 
 export function Textarea({
