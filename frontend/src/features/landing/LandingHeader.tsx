@@ -1,6 +1,7 @@
-import { Menu, Shield } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { DropdownItem, DropdownMenu } from '../../components/ui/Overlays'
+import { ProjectLogo } from '../../components/ui/ProjectLogo'
 import { ThemeToggle } from '../../theme/ThemeToggle'
 import type { Theme } from '../../theme/theme'
 
@@ -22,7 +23,7 @@ export function LandingHeader({ theme, onThemeChange }: LandingHeaderProps) {
     <header className="site-header">
       <div className="layout-width site-header__inner">
         <a className="site-brand" href="#top">
-          <span className="site-brand__icon"><Shield size={20} aria-hidden="true" /></span>
+          <ProjectLogo />
           <span>Digital Forensics</span>
         </a>
         <nav aria-label="Main navigation" className="site-nav">

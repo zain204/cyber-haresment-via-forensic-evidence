@@ -1,9 +1,9 @@
-import { Shield } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { Card } from '../../components/ui/Surfaces'
 import { LoadingIndicator } from '../../components/ui/Feedback'
+import { ProjectLogo } from '../../components/ui/ProjectLogo'
 import { ThemeToggle } from '../../theme/ThemeToggle'
 import type { Theme } from '../../theme/theme'
 import type { AdminSection } from '../admin/AdminPage'
@@ -12,6 +12,7 @@ import { SessionFeedback } from '../auth/SessionFeedback'
 import { useSession } from '../auth/session-context'
 import type { ComplainantSection } from '../complainant/ComplainantPage'
 import type { InvestigatorSection } from '../investigator/InvestigatorPage'
+import { ForensicAssistant } from '../support/ForensicAssistant'
 import { WorkspaceLayout } from './WorkspaceLayout'
 
 const AdminPage = lazy(() => import('../admin/AdminPage').then(module => ({ default: module.AdminPage })))
@@ -55,13 +56,14 @@ function AccessLayout({ theme, onThemeChange, children }: WorkspaceTheme & { chi
       <header className="site-header">
         <div className="layout-width site-header__inner">
           <Link to="/" className="site-brand">
-            <span className="site-brand__icon"><Shield size={20} aria-hidden="true" /></span>
+            <ProjectLogo />
             Digital Forensics
           </Link>
           <ThemeToggle theme={theme} onChange={onThemeChange} />
         </div>
       </header>
       <main className="layout-width workspace-access__content">{children}</main>
+      <ForensicAssistant />
     </div>
   )
 }

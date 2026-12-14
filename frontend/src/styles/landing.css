@@ -65,7 +65,18 @@ html {
   text-decoration: none;
 }
 
-.site-brand__icon,
+.project-logo {
+  display: block;
+  flex: none;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+
+.site-footer .project-logo {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
 .capability__icon {
   display: grid;
   flex: 0 0 auto;
@@ -506,7 +517,7 @@ section[id] {
 .intro__copy { min-inline-size: 0; }
 .intro h1 span { margin-block-start: .07em; }
 .intro__actions .ui-button { min-block-size: 3.15rem; }
-.site-brand__icon, .workflow-steps__number {
+.workflow-steps__number {
   background: var(--metal);
   color: var(--on-primary);
   box-shadow: var(--shadow-low);

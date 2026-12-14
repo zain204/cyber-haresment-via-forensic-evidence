@@ -63,12 +63,16 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
   return <TooltipPrimitive.Provider delayDuration={400}>{children}</TooltipPrimitive.Provider>
 }
 
-export function Tooltip({ content, children }: { content: string; children: ReactElement }) {
+export function Tooltip({ content, children, side }: {
+  content: string
+  children: ReactElement
+  side?: ComponentProps<typeof TooltipPrimitive.Content>['side']
+}) {
   return (
     <TooltipPrimitive.Root>
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
-        <TooltipPrimitive.Content className="ui-tooltip" sideOffset={8}>
+        <TooltipPrimitive.Content className="ui-tooltip" side={side} sideOffset={8}>
           {content}
           <TooltipPrimitive.Arrow className="ui-tooltip__arrow" />
         </TooltipPrimitive.Content>

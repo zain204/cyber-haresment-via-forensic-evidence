@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { Button } from '../components/ui/Button'
 import { ErrorState, LoadingIndicator } from '../components/ui/Feedback'
 import { LandingPage } from '../features/landing/LandingPage'
+import { ForensicAssistant } from '../features/support/ForensicAssistant'
 import { applyTheme, saveTheme } from '../theme/theme'
 import type { Theme } from '../theme/theme'
 
@@ -39,7 +40,7 @@ export function App({ initialTheme }: { initialTheme: Theme }) {
       <RouteErrorBoundary>
         <Suspense fallback={<main className="layout-width route-feedback"><LoadingIndicator label="Loading page" /></main>}>
           <Routes>
-            <Route path="/" element={<LandingPage theme={theme} onThemeChange={changeTheme} />} />
+            <Route path="/" element={<><LandingPage theme={theme} onThemeChange={changeTheme} /><ForensicAssistant /></>} />
             <Route element={<SessionProvider><Outlet /></SessionProvider>}>
               <Route element={<AuthLayout theme={theme} onThemeChange={changeTheme} />}>
                 <Route path="/login" element={<AuthPage key="login" />} />

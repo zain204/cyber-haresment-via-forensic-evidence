@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="silver" x2=".84" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".42" stop-color="#d7dce3"/>
+      <stop offset=".68" stop-color="#828c9a"/>
+      <stop offset="1" stop-color="#edf0f5"/>
+    </linearGradient>
+    <linearGradient id="obsidian" x2=".7" y2="1">
+      <stop stop-color="#414853"/>
+      <stop offset=".48" stop-color="#191d24"/>
+      <stop offset="1" stop-color="#07090d"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#silver)" stroke="#090c11" stroke-width="2"
+    d="M32 3 57 12v16c0 15-8 25-25 33C15 53 7 43 7 28V12z"/>
+  <path fill="url(#obsidian)"
+    d="m32 8 20 7v13c0 12.8-6.1 21.2-20 27.9C18.1 49.2 12 40.8 12 28V15z"/>
+  <path fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.2" stroke-linejoin="round"
+    d="m14 25 .1-8.5L32 10l17.9 6.5"/>
+  <g fill="none" stroke="url(#silver)" stroke-width="2.8" stroke-linecap="round">
+    <path d="M18.5 31c0-8.1 5.7-14 13.5-14 7.8 0 13.5 5.8 13.5 13.7"/>
+    <path d="M20.3 38.7c2.3-2.4 3.1-5.2 3.1-8.2a8.6 8.6 0 1 1 17.2 0c0 3.3.6 6.2 2.2 8.8"/>
+    <path d="M24.5 43.7c2.9-3.2 4-7.6 4-12.9a3.5 3.5 0 0 1 7 0c0 4.9 1 9.2 3.6 12.7"/>
+    <path d="M29.6 48.1c1.2-2 2-4.1 2.5-6.3m2.5 7.4c-.9-1.8-1.6-3.6-2-5.4"/>
+  </g>
+</svg>

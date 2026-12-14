@@ -1,5 +1,6 @@
 import { ArrowRight, ArrowUpRight, Fingerprint } from 'lucide-react'
 import { ButtonLink } from '../../components/ui/Button'
+import { ProjectLogo } from '../../components/ui/ProjectLogo'
 import type { Theme } from '../../theme/theme'
 import { LandingHeader } from './LandingHeader'
 import { EvidenceAndPrivacy, Features, Workflow } from './LandingSections'
@@ -75,7 +76,7 @@ export function LandingPage({ theme, onThemeChange }: LandingPageProps) {
       </main>
 
       <footer className="layout-width site-footer">
-        <span><Fingerprint size={18} aria-hidden="true" /> Cyber-Harassment Forensic System</span>
+        <span><ProjectLogo /> Cyber-Harassment Forensic System</span>
         <a href="#top">Back to top <ArrowUpRight size={15} aria-hidden="true" /></a>
       </footer>
     </div>

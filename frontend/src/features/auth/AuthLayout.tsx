@@ -1,7 +1,8 @@
-import { Shield } from 'lucide-react'
 import { Link, Outlet } from 'react-router-dom'
+import { ProjectLogo } from '../../components/ui/ProjectLogo'
 import { ThemeToggle } from '../../theme/ThemeToggle'
 import type { Theme } from '../../theme/theme'
+import { ForensicAssistant } from '../support/ForensicAssistant'
 import { SessionFeedback } from './SessionFeedback'
 import { useSession } from './session-context'
 
@@ -13,7 +14,7 @@ export function AuthLayout({ theme, onThemeChange }: { theme: Theme; onThemeChan
       <header className="site-header">
         <div className="layout-width site-header__inner">
           <Link to="/" className="site-brand">
-            <span className="site-brand__icon"><Shield size={20} aria-hidden="true" /></span>
+            <ProjectLogo />
             <span>Digital Forensics</span>
           </Link>
           <ThemeToggle theme={theme} onChange={onThemeChange} />
@@ -27,6 +28,7 @@ export function AuthLayout({ theme, onThemeChange }: { theme: Theme; onThemeChan
           {state.status === 'anonymous' || state.status === 'authenticated' ? <Outlet /> : <SessionFeedback />}
         </div>
       </main>
+      <ForensicAssistant />
     </div>
   )
 }

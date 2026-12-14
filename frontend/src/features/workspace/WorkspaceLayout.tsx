@@ -1,11 +1,14 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import {
-  ArrowUpRight, ChevronRight, ClipboardList, FilePlus2, FolderOpen, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Shield, UserRound, UsersRound, X,
+  ArrowUpRight, ChevronRight, ClipboardList, FilePlus2, FolderOpen, LayoutGrid, LogOut, Menu, Shield, UserRound, UsersRound, X,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
+import { Tooltip, TooltipProvider } from '../../components/ui/Overlays'
+import { ProjectLogo } from '../../components/ui/ProjectLogo'
 import { Badge } from '../../components/ui/Surfaces'
 import { ThemeToggle } from '../../theme/ThemeToggle'
 import type { Theme } from '../../theme/theme'
@@ -14,38 +17,60 @@ import { workspacePath } from '../auth/auth-api'
 import type { CurrentUser, UserRole } from '../auth/auth-api'
 import { caseRoot } from '../complainant/cases-api'
 import { investigationRoot } from '../investigator/investigation-api'
+import { ForensicAssistant } from '../support/ForensicAssistant'
 import { WorkspaceOverview } from './WorkspaceOverview'
 import { workspaceRoles } from './workspace-roles'
 
-function WorkspaceNavigation({ role, onNavigate }: { role: UserRole; onNavigate?: () => void }) {
+interface NavigationItem {
+  to: string
+  label: string
+  Icon: LucideIcon
+  end?: boolean
+}
+
+const roleNavigation: Record<UserRole, NavigationItem[]> = {
+  complainant: [
+    { to: caseRoot, label: 'My cases', Icon: FolderOpen, end: true },
+    { to: `${caseRoot}/new`, label: 'New complaint', Icon: FilePlus2 },
+    { to: '/workspace/complainant/profile', label: 'Profile', Icon: UserRound },
+  ],
+  investigator: [
+    { to: investigationRoot, label: 'Assigned cases', Icon: FolderOpen },
+    { to: '/workspace/investigator/profile', label: 'Profile', Icon: UserRound },
+  ],
+  admin: [
+    { to: `${adminRoot}/users`, label: 'Users', Icon: UsersRound },
+    { to: `${adminRoot}/investigators`, label: 'Investigators', Icon: Shield },
+    { to: `${adminRoot}/cases`, label: 'Cases', Icon: FolderOpen },
+    { to: `${adminRoot}/audit`, label: 'Audit logs', Icon: ClipboardList },
+    { to: `${adminRoot}/profile`, label: 'Profile', Icon: UserRound },
+  ],
+}
+
+function WorkspaceNavigation({ role, collapsed = false, onNavigate }: {
+  role: UserRole
+  collapsed?: boolean
+  onNavigate?: () => void
+}) {
+  const items = [{ to: workspacePath(role), label: 'Overview', Icon: LayoutGrid, end: true }, ...roleNavigation[role]]
+  const publicLink = <Link to="/" className="workspace-navigation__public" onClick={onNavigate}>
+    <ArrowUpRight size={19} aria-hidden="true" />
+    <span>Public site</span>
+  </Link>
+
   return (
     <div className="workspace-navigation">
       <nav aria-label="Workspace navigation">
-        <NavLink to={workspacePath(role)} end onClick={onNavigate} title="Overview">
-          <LayoutGrid size={19} aria-hidden="true" />
-          <span>Overview</span>
-        </NavLink>
-        {role === 'complainant' && <>
-          <NavLink to={caseRoot} end onClick={onNavigate} title="My cases"><FolderOpen size={19} aria-hidden="true" /><span>My cases</span></NavLink>
-          <NavLink to={`${caseRoot}/new`} onClick={onNavigate} title="New complaint"><FilePlus2 size={19} aria-hidden="true" /><span>New complaint</span></NavLink>
-          <NavLink to="/workspace/complainant/profile" onClick={onNavigate} title="Profile"><UserRound size={19} aria-hidden="true" /><span>Profile</span></NavLink>
-        </>}
-        {role === 'investigator' && <>
-          <NavLink to={investigationRoot} onClick={onNavigate} title="Assigned cases"><FolderOpen size={19} aria-hidden="true" /><span>Assigned cases</span></NavLink>
-          <NavLink to="/workspace/investigator/profile" onClick={onNavigate} title="Profile"><UserRound size={19} aria-hidden="true" /><span>Profile</span></NavLink>
-        </>}
-        {role === 'admin' && <>
-          <NavLink to={`${adminRoot}/users`} title="Users" onClick={onNavigate}><UsersRound size={19} aria-hidden="true" /><span>Users</span></NavLink>
-          <NavLink to={`${adminRoot}/investigators`} title="Investigators" onClick={onNavigate}><Shield size={19} aria-hidden="true" /><span>Investigators</span></NavLink>
-          <NavLink to={`${adminRoot}/cases`} title="Cases" onClick={onNavigate}><FolderOpen size={19} aria-hidden="true" /><span>Cases</span></NavLink>
-          <NavLink to={`${adminRoot}/audit`} title="Audit logs" onClick={onNavigate}><ClipboardList size={19} aria-hidden="true" /><span>Audit logs</span></NavLink>
-          <NavLink to={`${adminRoot}/profile`} title="Profile" onClick={onNavigate}><UserRound size={19} aria-hidden="true" /><span>Profile</span></NavLink>
-        </>}
+        {items.map(({ to, label, Icon, end }) => {
+          const link = <NavLink key={to} to={to} end={end} onClick={onNavigate}
+            className={label === 'Profile' ? 'workspace-navigation__profile' : undefined}>
+            <Icon size={19} aria-hidden="true" />
+            <span>{label}</span>
+          </NavLink>
+          return collapsed ? <Tooltip key={to} side="right" content={label}>{link}</Tooltip> : link
+        })}
       </nav>
-      <Link to="/" className="workspace-navigation__public" onClick={onNavigate} title="Public site">
-        <ArrowUpRight size={19} aria-hidden="true" />
-        <span>Public site</span>
-      </Link>
+      {collapsed ? <Tooltip side="right" content="Public site">{publicLink}</Tooltip> : publicLink}
     </div>
   )
 }
@@ -96,11 +121,28 @@ interface WorkspaceLayoutProps {
   children?: ReactNode
 }
 
+const sidebarPreferenceKey = 'chfs-workspace-sidebar'
+
+function readSidebarPreference() {
+  try {
+    return window.localStorage.getItem(sidebarPreferenceKey) === 'collapsed'
+  } catch {
+    return false
+  }
+}
+
 export function WorkspaceLayout({ user, theme, onThemeChange, signOut, section, children }: WorkspaceLayoutProps) {
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(readSidebarPreference)
   const { pathname } = useLocation()
   const previousPath = useRef(pathname)
   const main = useRef<HTMLElement>(null)
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(sidebarPreferenceKey, collapsed ? 'collapsed' : 'expanded')
+    } catch {
+      // The sidebar can still be toggled when browser storage is unavailable.
+    }
+  }, [collapsed])
   useLayoutEffect(() => {
     if (previousPath.current === pathname) return
     previousPath.current = pathname
@@ -110,33 +152,43 @@ export function WorkspaceLayout({ user, theme, onThemeChange, signOut, section, 
     return () => cancelAnimationFrame(frame)
   }, [pathname])
   const label = workspaceRoles[user.role].label
-  const CollapseIcon = collapsed ? PanelLeftOpen : PanelLeftClose
+  const toggleLabel = collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'
 
   return (
     <div className="workspace-shell" data-role={user.role} data-sidebar={collapsed ? 'collapsed' : 'expanded'}>
       <a className="skip-link" href="#workspace-content">Skip to workspace content</a>
       <aside className="workspace-sidebar" id="workspace-sidebar">
-        <div className="workspace-brand">
-          <span className="site-brand__icon"><Shield size={20} aria-hidden="true" /></span>
-          <span className="workspace-brand__text">Digital Forensics<small>{label}</small></span>
+        <div className="workspace-sidebar__scroll">
+          <TooltipProvider>
+            <div className="workspace-brand">
+              {!collapsed && <ProjectLogo />}
+              <span className="workspace-brand__text">Digital Forensics<small>{label}</small></span>
+              <Tooltip side="right" content={toggleLabel}>
+                <Button
+                  className={collapsed ? 'workspace-collapse workspace-collapse--logo' : 'workspace-collapse'}
+                  variant="ghost"
+                  size="icon"
+                  aria-controls="workspace-sidebar"
+                  aria-expanded={!collapsed}
+                  aria-label={toggleLabel}
+                  onClick={() => setCollapsed(value => !value)}
+                >
+                  {collapsed ? <ProjectLogo /> : <svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor"
+                    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M4 4v10" />
+                    <path d="m11.5 6-3.5 3 3.5 3" />
+                  </svg>}
+                </Button>
+              </Tooltip>
+            </div>
+            <WorkspaceNavigation role={user.role} collapsed={collapsed} />
+          </TooltipProvider>
         </div>
-        <WorkspaceNavigation role={user.role} />
       </aside>
 
       <div className="workspace-body">
         <header className="workspace-header">
           <div className="workspace-header__location">
-            <Button
-              className="workspace-collapse"
-              variant="ghost"
-              size="icon"
-              aria-controls="workspace-sidebar"
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? 'Expand workspace sidebar' : 'Collapse workspace sidebar'}
-              onClick={() => setCollapsed(!collapsed)}
-            >
-              <CollapseIcon size={21} aria-hidden="true" />
-            </Button>
             <MobileNavigation role={user.role} />
             <nav className="workspace-breadcrumb" aria-label="Breadcrumb">
               <ol>
@@ -164,6 +216,7 @@ export function WorkspaceLayout({ user, theme, onThemeChange, signOut, section, 
           {children ? <div className="case-workspace">{children}</div> : <WorkspaceOverview user={user} />}
         </main>
       </div>
+      <ForensicAssistant key={user.role} role={user.role} />
     </div>
   )
 }
