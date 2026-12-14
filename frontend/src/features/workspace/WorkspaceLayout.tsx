@@ -118,7 +118,7 @@ export function WorkspaceLayout({ user, theme, onThemeChange, signOut, section, 
       <aside className="workspace-sidebar" id="workspace-sidebar">
         <div className="workspace-brand">
           <span className="site-brand__icon"><Shield size={20} aria-hidden="true" /></span>
-          <span className="workspace-brand__text">Digital Forensics</span>
+          <span className="workspace-brand__text">Digital Forensics<small>{label}</small></span>
         </div>
         <WorkspaceNavigation role={user.role} />
       </aside>
@@ -149,6 +149,7 @@ export function WorkspaceLayout({ user, theme, onThemeChange, signOut, section, 
           <div className="workspace-header__actions">
             <ThemeToggle theme={theme} onChange={onThemeChange} />
             <div className="workspace-header__account">
+              <span className="workspace-avatar" aria-hidden="true">{Array.from(user.full_name.trim())[0]?.toUpperCase()}</span>
               <span className="workspace-header__name">{user.full_name}</span>
               <Badge>{label}</Badge>
             </div>

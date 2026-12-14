@@ -18,6 +18,7 @@ from app.core.security import (
 from app.models.user import User
 from app.repositories import auth_repository, user_repository
 from app.schemas.auth import AdminSetupAvailability, AdminSetupRequest, RegisterRequest, TokenResponse
+from app.schemas.common import RequestContext
 from app.services import audit_service, user_service
 
 # Used to keep response time similar when the email does not exist
@@ -79,25 +80,15 @@ def register(
     db: Session, data: RegisterRequest, ip_address: str | None, user_agent: str | None
 ) -> User:
     # Public registration always creates a complainant
-    user = user_service.create_user(
+    return user_service.create_user(
         db,
         full_name=data.full_name,
         email=data.email,
         password=data.password,
         phone=data.phone,
         role=UserRole.COMPLAINANT,
+        ctx=RequestContext(ip_address=ip_address, user_agent=user_agent),
     )
-    audit_service.log_event(
-        db,
-        "auth.register",
-        user_id=user.id,
-        resource_type="user",
-        resource_id=str(user.id),
-        ip_address=ip_address,
-        user_agent=user_agent,
-    )
-    db.commit()
-    return user
 
 
 def admin_setup_availability(db: Session) -> AdminSetupAvailability:

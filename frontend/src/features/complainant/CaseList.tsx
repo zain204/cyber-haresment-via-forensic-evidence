@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { CheckCircle2, Clock3, FolderOpen, ScanSearch } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { EmptyState, ErrorState, LoadingIndicator } from '../../components/ui/Feedback'
@@ -24,20 +25,22 @@ export function CaseList({ overview = false, investigator }: { overview?: boolea
   const [pageIndex, setPageIndex] = useState(0)
   const cases = result && 'data' in result ? result.data : null
   const searchTerm = search.trim().toLowerCase()
-  const matches = cases?.filter(item =>
-    (!statusFilter || item.status === statusFilter)
-    && (!priorityFilter || item.priority === priorityFilter)
-    && (!searchTerm || `${item.case_number} ${item.title}`.toLowerCase().includes(searchTerm)),
-  ) ?? []
-  if (investigator) {
+  const assignedView = Boolean(investigator)
+  const matches = useMemo(() => {
+    const filtered = cases?.filter(item =>
+      (!statusFilter || item.status === statusFilter)
+      && (!priorityFilter || item.priority === priorityFilter)
+      && (!searchTerm || `${item.case_number} ${item.title}`.toLowerCase().includes(searchTerm)),
+    ) ?? []
+    if (!assignedView) return filtered
     const priorityRank = { low: 0, medium: 1, high: 2, critical: 3 }
-    matches.sort((a, b) => {
+    return filtered.sort((a, b) => {
       const newestUpdate = Date.parse(b.updated_at) - Date.parse(a.updated_at)
       if (!overview && sort === 'priority') return priorityRank[b.priority] - priorityRank[a.priority] || newestUpdate
       if (!overview && sort === 'oldest') return Date.parse(a.created_at) - Date.parse(b.created_at)
       return newestUpdate
     })
-  }
+  }, [assignedView, cases, overview, priorityFilter, searchTerm, sort, statusFilter])
   const page = Math.min(pageIndex, Math.max(0, Math.ceil(matches.length / pageSize) - 1))
   const records = overview ? matches.slice(0, 5) : matches.slice(page * pageSize, (page + 1) * pageSize)
   const root = investigator?.caseRoot ?? caseRoot
@@ -67,12 +70,14 @@ export function CaseList({ overview = false, investigator }: { overview?: boolea
         <>
           {overview && (
             <div className="case-stat-grid" aria-label="Your case statistics">
-              {[
-                [investigator ? 'Assigned cases' : 'Total cases', cases.length],
-                [investigator ? 'Pending · submitted' : 'Submitted', count(cases, 'submitted')],
-                [investigator ? 'Active · under investigation' : 'Under investigation', count(cases, 'under_investigation')],
-                [investigator ? 'Completed · resolved or closed' : 'Resolved or closed', count(cases, 'resolved') + count(cases, 'closed')],
-              ].map(([label, value]) => <Card key={label} className="case-stat"><span>{label}</span><strong>{value}</strong></Card>)}
+              {([
+                [investigator ? 'Assigned cases' : 'Total cases', cases.length, FolderOpen],
+                [investigator ? 'Pending · submitted' : 'Submitted', count(cases, 'submitted'), Clock3],
+                [investigator ? 'Active · under investigation' : 'Under investigation', count(cases, 'under_investigation'), ScanSearch],
+                [investigator ? 'Completed · resolved or closed' : 'Resolved or closed', count(cases, 'resolved') + count(cases, 'closed'), CheckCircle2],
+              ] as const).map(([label, value, Icon]) => <Card key={label} className="case-stat">
+                <Icon size={19} aria-hidden="true" /><span>{label}</span><strong>{value}</strong>
+              </Card>)}
             </div>
           )}
           {!overview && (
@@ -103,7 +108,7 @@ export function CaseList({ overview = false, investigator }: { overview?: boolea
                   <tr key={item.id}>
                     <td><Link className="auth-link" to={`${root}/${item.id}`}>{item.title}</Link><small>{item.case_number}</small></td>
                     <td><Badge tone={caseStatusTones[item.status]}>{statuses[item.status]}</Badge></td>
-                    <td>{priorities[item.priority]}</td>
+                    <td><span className="case-priority" data-priority={item.priority}>{priorities[item.priority]}</span></td>
                     <td>{formatCaseDate(item.updated_at)}</td>
                   </tr>
                 ))}

@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Fingerprint } from 'lucide-react'
 import { ButtonLink } from '../../components/ui/Button'
 import type { Theme } from '../../theme/theme'
 import { LandingHeader } from './LandingHeader'
@@ -8,7 +8,7 @@ function AccountButtons() {
   return (
     <>
       <ButtonLink variant="secondary" href="/login">Login</ButtonLink>
-      <ButtonLink variant="secondary" href="/register">Register</ButtonLink>
+      <ButtonLink href="/register">Register</ButtonLink>
     </>
   )
 }
@@ -28,10 +28,11 @@ export function LandingPage({ theme, onThemeChange }: LandingPageProps) {
         <div className="hero-wrap">
           <section className="layout-width intro" aria-labelledby="intro-title">
             <div className="intro__copy">
+              <div className="section-kicker"><Fingerprint size={18} aria-hidden="true" /> Digital evidence &amp; investigation</div>
               <h1 id="intro-title">
                 Cyber-Harassment <span>Forensic System</span>
               </h1>
-              <p>A dedicated space to document cyber harassment, preserve digital evidence, and support careful investigation.</p>
+              <p>Report online harassment, keep supporting files together, and follow your case from submission through investigation.</p>
               <div className="landing-actions intro__actions">
                 <ButtonLink href="/register">
                   Report Cyber Harassment <ArrowRight size={17} aria-hidden="true" />
@@ -46,7 +47,7 @@ export function LandingPage({ theme, onThemeChange }: LandingPageProps) {
         </div>
 
         <section id="about" className="layout-width landing-section section-split" aria-labelledby="about-title">
-          <h2 id="about-title">About the system</h2>
+          <div><span className="section-kicker">01 / Overview</span><h2 id="about-title">About the system</h2></div>
           <div className="about-copy">
             <p>When harassment happens online, the details can be scattered across conversations, screenshots, and emails. The system gives complainants a place to bring those details together in a case.</p>
             <p>Assigned investigators can examine the material, reconstruct a timeline, and document findings in a forensic report.</p>
@@ -60,7 +61,7 @@ export function LandingPage({ theme, onThemeChange }: LandingPageProps) {
         <section id="reporting-access" className="layout-width landing-section" aria-labelledby="access-title">
           <div className="access-panel">
             <div>
-              <h2 id="access-title">Reporting access</h2>
+              <h2 id="access-title">Ready to report an incident?</h2>
               <p>Create a complainant account or sign in to submit a complaint and track its status.</p>
             </div>
             <div className="landing-actions">
@@ -74,7 +75,7 @@ export function LandingPage({ theme, onThemeChange }: LandingPageProps) {
       </main>
 
       <footer className="layout-width site-footer">
-        <span>Cyber-Harassment Forensic System</span>
+        <span><Fingerprint size={18} aria-hidden="true" /> Cyber-Harassment Forensic System</span>
         <a href="#top">Back to top <ArrowUpRight size={15} aria-hidden="true" /></a>
       </footer>
     </div>

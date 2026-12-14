@@ -46,6 +46,7 @@ const steps = [
 export function Features() {
   return (
     <section id="features" className="layout-width landing-section" aria-labelledby="features-title">
+      <span className="section-kicker">02 / Capabilities</span>
       <h2 id="features-title">System features</h2>
       <div className="feature-grid">
         {features.map(({ title, description, icon: Icon }) => (
@@ -66,7 +67,7 @@ export function Workflow() {
   return (
     <div className="workflow-band">
       <section id="workflow" className="layout-width landing-section section-split" aria-labelledby="workflow-title">
-        <h2 id="workflow-title">How the system works</h2>
+        <div><span className="section-kicker">03 / Case workflow</span><h2 id="workflow-title">How the system works</h2></div>
         <ol className="workflow-steps">
           {steps.map(({ title, description }, index) => (
             <li key={title}>

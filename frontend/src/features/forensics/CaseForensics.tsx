@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Clock3 } from 'lucide-react'
+import { Reference } from '../../components/ui/Reference'
 import { Button } from '../../components/ui/Button'
 import { Input, Select, Textarea } from '../../components/ui/Fields'
 import { Badge, Card } from '../../components/ui/Surfaces'
 import { AuthApiError } from '../auth/auth-api'
 import { formatCaseDate } from '../complainant/cases-api'
 import { useCaseMutation, useCaseResource } from '../complainant/useCaseResource'
+import { timelineTitle } from '../labels'
 import { downloadReport, formatLabel, generateReport, readReportProof, readReports, readTimeline, timelineBatchSize } from './forensics-api'
 import type { IntegrityProof, Report } from './forensics-api'
 import { ForensicDisclosure, ForensicResult, HashValue, ProofResult } from './ForensicControls'
@@ -22,7 +24,7 @@ function Timeline({ id, revision }: { id: string; revision: number }) {
   const resource = useCaseResource(load, revision)
   function openBatch(value: number) { setBatch(value); setPage(0); setEventType('') }
   return <section className="case-form" aria-label="Investigation timeline">
-    <p>This timeline displays the events returned by the server. Case status and priority changes are outside this timeline feed.</p>
+    <p>This timeline excludes changes to case status and priority.</p>
     <label className="investigation-confirm"><input type="checkbox" checked={includeMessages}
       onChange={event => { setIncludeMessages(event.target.checked); openBatch(0) }} /> Include dated evidence messages</label>
     <ForensicResult resource={resource} label="investigation timeline">{data => {
@@ -39,7 +41,7 @@ function Timeline({ id, revision }: { id: string; revision: number }) {
             <option value="desc">Newest first</option><option value="asc">Oldest first</option>
           </Select>
         </div>
-        {data.truncated && <p>The server capped one or more timeline sources. Additional events from those sources may be unavailable.</p>}
+        {data.truncated && <p>Some sources reached the event limit. This timeline may be incomplete.</p>}
         {(batch > 0 || data.total_events > timelineBatchSize) && <nav className="case-pagination" aria-label="Timeline record batches">
           <Button variant="secondary" disabled={!batch} onClick={() => openBatch(batch - 1)}>Previous batch</Button>
           <span>Batch {batch + 1} · event filters apply to this batch</span>
@@ -50,12 +52,15 @@ function Timeline({ id, revision }: { id: string; revision: number }) {
         {events.length ? <ol className="forensic-events" aria-label="Recorded timeline events">
           {events.slice(current * 12, (current + 1) * 12).map((event, index) => (
             <li key={`${event.event_type}-${event.reference_id}-${index}`}>
-              <div className="investigation-actions"><Clock3 size={16} aria-hidden="true" /><strong>{event.title}</strong>
+              <div className="investigation-actions"><Clock3 size={16} aria-hidden="true" /><strong>{timelineTitle(event)}</strong>
                 <Badge>{event.time_source === 'content' ? 'Evidence timestamp' : 'System timestamp'}</Badge>
                 {(event.event_type === 'review' || event.event_type === 'analysis') && <Badge>{event.event_type === 'review' ? 'Human review' : 'Automated result'}</Badge>}</div>
               <time dateTime={event.occurred_at}>{formatCaseDate(event.occurred_at)}</time>
-              {event.description && <p className="case-description">{event.description}</p>}
-              {event.actor_id && <p>Actor account {event.actor_id}</p>}
+              {event.description && (['custody', 'investigator_assigned'].includes(event.event_type)
+                ? <details><summary>{event.description.endsWith(' (later removed)') ? 'Assignment later removed' : 'Recorded details'}</summary>
+                    <p className="case-description">{event.description}</p></details>
+                : <p className="case-description">{event.description}</p>)}
+              {event.actor_id && <Reference label="Actor account" value={event.actor_id} />}
               {event.evidence_number && <p>Evidence {event.evidence_number}</p>}
             </li>
           ))}
@@ -87,10 +92,10 @@ function ReportItem({ report }: { report: Report }) {
     if (file) { saveAttachment(file, `${report.report_number}.pdf`); setMessage('Report download started.') }
   }
   return <Card className="case-panel">
-    <div className="case-heading"><div><h3>{report.title}</h3><p>{report.report_number}</p></div><Badge>{report.status}</Badge></div>
+    <div className="case-heading"><div><h3>{report.title}</h3><p>{report.report_number}</p></div><Badge tone={report.status === 'final' ? 'success' : 'neutral'}>{formatLabel(report.status)}</Badge></div>
     <dl className="case-details">
       <dt>Generated</dt><dd>{formatCaseDate(report.created_at)}</dd>
-      <dt>Creator account</dt><dd>{report.generated_by}</dd>
+      <dt>Creator account</dt><dd><Reference value={report.generated_by} /></dd>
       {report.file_sha256 && <><dt>Report SHA-256</dt><dd><HashValue value={report.file_sha256} /></dd></>}
     </dl>
     {report.summary && <p className="case-description">{report.summary}</p>}
@@ -121,7 +126,7 @@ function Reports({ id, evidenceCount, onGenerated }: { id: string; evidenceCount
     const report = await submit((token, signal) => generateReport(token, id, {
       title: title || null, summary: summary || null, include_messages: details.has('include_messages'),
     }, signal), 'Report generation could not be confirmed. Check the report list before retrying.',
-    failure => failure instanceof AuthApiError && failure.status === 409 ? 'The server requires evidence before generating a report.' : undefined)
+    failure => failure instanceof AuthApiError && failure.status === 409 ? 'Add evidence before generating a report.' : undefined)
     if (report) { form.reset(); setNotice('Forensic report generated.'); resource.reload(); onGenerated() }
   }
   return <section className="case-form" aria-label="Case reports">
@@ -133,7 +138,7 @@ function Reports({ id, evidenceCount, onGenerated }: { id: string; evidenceCount
       {error && <p role="alert" className="auth-notice" data-tone="error">{error}</p>}
       {notice && <p role="status" className="auth-notice" data-tone="success">{notice}</p>}
       <div><Button type="submit" disabled={busy}>{busy ? 'Generating report…' : 'Generate forensic report'}</Button></div>
-    </form> : <p>{evidenceCount ? 'The server supports reports for cases with up to 50 evidence items.' : 'A report requires submitted case evidence.'}</p>}
+    </form> : <p>{evidenceCount ? 'Reports are available for cases with up to 50 evidence items.' : 'A report requires submitted case evidence.'}</p>}
     <ForensicResult resource={resource} label="case reports">{reports => reports.length
       ? reports.map(report => <ReportItem key={report.id} report={report} />)
       : <p>No reports have been generated for this case.</p>}</ForensicResult>

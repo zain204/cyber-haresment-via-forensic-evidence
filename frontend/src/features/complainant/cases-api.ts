@@ -3,7 +3,7 @@ import type { ApiRequestOptions } from '../auth/auth-api'
 
 export const statuses = {
   submitted: 'Submitted',
-  under_investigation: 'Under investigation',
+  under_investigation: 'Under Investigation',
   resolved: 'Resolved',
   closed: 'Closed',
 } as const
@@ -141,6 +141,8 @@ export function caseError(error: unknown, fallback: string) {
   }
 }
 
+const caseDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
 export function formatCaseDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  return caseDate.format(new Date(value))
 }

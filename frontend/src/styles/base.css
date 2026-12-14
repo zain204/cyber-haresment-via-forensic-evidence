@@ -3,7 +3,6 @@
   --font-mono: 'Cascadia Mono', Consolas, monospace;
   --text-small: 0.875rem;
   --text-body: 1rem;
-  --text-title: clamp(2.5rem, 4.25vw, 4.6rem);
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -25,7 +24,9 @@
   --layout-gutter: clamp(1rem, 4.5vw, 4rem);
 
   color-scheme: light;
-  --canvas: #f5f5f7;
+  --canvas: #f4f5f7;
+  --metal: linear-gradient(165deg, #383c43, #17191d 48%, #090a0c);
+  --shadow-low: 0 2px 5px rgb(20 26 40 / 5%), 0 8px 24px rgb(20 26 40 / 4%);
   --surface: #fff;
   --surface-raised: #f9f9fa;
   --surface-hover: #edeef0;
@@ -52,9 +53,11 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --canvas: #080809;
-  --surface: #101014;
-  --surface-raised: #17171d;
+  --canvas: #08090b;
+  --metal: linear-gradient(165deg, #fff, #e6e8ed 48%, #c1c6d0);
+  --shadow-low: 0 2px 6px rgb(0 0 0 / 20%), 0 10px 24px rgb(0 0 0 / 15%);
+  --surface: #101216;
+  --surface-raised: #191c21;
   --surface-hover: #25252b;
   --foreground: #fff;
   --muted: #b8b9c3;
@@ -91,9 +94,19 @@ body {
   margin: 0;
   color: var(--foreground);
   background: var(--canvas);
+  accent-color: var(--primary);
   font: var(--text-body) / 1.55 var(--font-sans);
   transition: color var(--duration-theme) var(--ease-standard),
     background-color var(--duration-theme) var(--ease-standard);
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+:where(input, textarea, select, summary, button, a) {
+  scroll-margin-block: 6rem 2rem;
 }
 
 button, input, select, textarea {
@@ -145,10 +158,6 @@ button, a, input, select, textarea, [tabindex] {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
-}
-
-@keyframes shimmer {
-  to { background-position: -200% 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -5,7 +5,7 @@ export const severities = ['low', 'medium', 'high', 'critical'] as const
 type Category = typeof categories[number]
 type Severity = typeof severities[number]
 export type Decision = 'confirmed' | 'modified' | 'rejected'
-export const formatLabel = (value: string) => value.replaceAll('_', ' ')
+export { formatLabel } from '../labels'
 
 export interface ReviewInput {
   decision: Decision

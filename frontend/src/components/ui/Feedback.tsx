@@ -1,5 +1,5 @@
 import { LoaderCircle } from 'lucide-react'
-import type { ComponentPropsWithRef, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Card } from './Surfaces'
 
 export function LoadingIndicator({ label = 'Loading' }: { label?: string }) {
@@ -8,23 +8,6 @@ export function LoadingIndicator({ label = 'Loading' }: { label?: string }) {
       <LoaderCircle size={18} aria-hidden="true" />
       <span>{label}</span>
     </span>
-  )
-}
-
-export function Skeleton({ className = '', ...props }: ComponentPropsWithRef<'div'>) {
-  return <div {...props} className={`ui-skeleton ${className}`} aria-hidden="true" />
-}
-
-interface ProgressProps extends Omit<ComponentPropsWithRef<'progress'>, 'children'> {
-  label: string
-}
-
-export function Progress({ label, className = '', ...props }: ProgressProps) {
-  return (
-    <label className={`ui-progress ${className}`}>
-      <span>{label}</span>
-      <progress {...props} />
-    </label>
   )
 }
 

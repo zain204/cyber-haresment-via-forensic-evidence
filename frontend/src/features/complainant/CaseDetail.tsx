@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react'
 import { Clock3 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
+import { Reference } from '../../components/ui/Reference'
 import { Button } from '../../components/ui/Button'
 import { EmptyState, ErrorState, LoadingIndicator } from '../../components/ui/Feedback'
 import { Badge, Card } from '../../components/ui/Surfaces'
 import { caseRoot, caseStatusTones, formatCaseDate, integrityTones, platforms, priorities, readCase, readCustody, statuses } from './cases-api'
 import type { EvidenceRecord } from './cases-api'
+import { formatLabel, integrityLabel } from '../labels'
 import { EvidenceForm } from './EvidenceForm'
 import { useCaseResource } from './useCaseResource'
 
@@ -19,13 +21,13 @@ export function CustodyHistory({ id, detailed = false }: { id: string; detailed?
   const entries = [...result.data].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
   return <ol className="forensic-events" aria-label="Chronological custody history">{entries.map(entry => (
     <li key={entry.id}>
-      <div className="investigation-actions"><Clock3 size={16} aria-hidden="true" /><strong>{entry.action.replaceAll('_', ' ')}</strong></div>
+      <div className="investigation-actions"><Clock3 size={16} aria-hidden="true" /><strong>{formatLabel(entry.action)}</strong></div>
       <time dateTime={entry.created_at}>{formatCaseDate(entry.created_at)}</time>
       {detailed && <div className="custody-details">
-        {entry.description && <p>{entry.description}</p>}
+        {entry.description && <details><summary>Recorded description</summary><p>{entry.description}</p></details>}
         {entry.action === 'verified' && entry.description?.includes('FAILED') && <Badge tone="danger">Integrity check failed</Badge>}
         {entry.action === 'verified' && entry.description?.endsWith(' passed') && <Badge tone="success">Integrity check passed</Badge>}
-        <p>{entry.performed_by ? `Actor account ${entry.performed_by}` : 'Actor information unavailable'}</p>
+        {entry.performed_by ? <Reference label="Actor account" value={entry.performed_by} /> : <p>Actor information unavailable</p>}
       </div>}
     </li>
   ))}</ol>
@@ -40,7 +42,7 @@ function EvidenceItem({ evidence }: { evidence: EvidenceRecord }) {
           <strong>{evidence.original_filename}</strong>
           <p>{evidence.evidence_number} · {platforms[evidence.source_platform]} · {new Intl.NumberFormat().format(evidence.file_size)} bytes</p>
         </div>
-        <Badge tone={integrityTones[evidence.integrity_status]}>{evidence.integrity_status}</Badge>
+        <Badge tone={integrityTones[evidence.integrity_status]}>{integrityLabel(evidence.integrity_status)}</Badge>
       </div>
       <p>Uploaded {formatCaseDate(evidence.created_at)}</p>
       <Button size="small" variant="secondary" aria-expanded={open}
@@ -70,7 +72,7 @@ export function CaseDetail({ id }: { id: string }) {
         <h2>Complaint details</h2>
         <p className="case-description">{record.description}</p>
         <dl className="case-details">
-          <dt>Priority</dt><dd>{priorities[record.priority]}</dd>
+          <dt>Priority</dt><dd><span className="case-priority" data-priority={record.priority}>{priorities[record.priority]}</span></dd>
           {record.incident_date && <><dt>Incident date</dt><dd>{formatCaseDate(record.incident_date)}</dd></>}
           {record.accused_identifier && <><dt>Account or identifier involved</dt><dd>{record.accused_identifier}</dd></>}
         </dl>

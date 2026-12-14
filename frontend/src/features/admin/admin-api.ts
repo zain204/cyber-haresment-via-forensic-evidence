@@ -43,7 +43,7 @@ export interface AuditEvent {
   resource_type: string | null
   resource_id: string | null
   created_at: string
-  details?: { changed_fields?: unknown } | null
+  details?: Record<string, unknown> | null
 }
 
 interface AuditPage {

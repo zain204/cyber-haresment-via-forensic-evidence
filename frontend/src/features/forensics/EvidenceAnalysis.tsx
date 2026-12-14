@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Reference } from '../../components/ui/Reference'
 import { Button } from '../../components/ui/Button'
 import { Select, Textarea } from '../../components/ui/Fields'
 import { Dialog } from '../../components/ui/Overlays'
@@ -46,7 +47,7 @@ function ReviewForm({ id, onSaved }: { id: string; onSaved: () => void }) {
         <Select label="Final category" name="category" defaultValue=""><option value="">Keep original</option>
           {categories.map(value => <option key={value} value={value}>{formatLabel(value)}</option>)}</Select>
         <Select label="Final severity" name="severity" defaultValue=""><option value="">Keep original</option>
-          {severities.map(value => <option key={value}>{value}</option>)}</Select>
+          {severities.map(value => <option key={value} value={value}>{formatLabel(value)}</option>)}</Select>
       </>}
       <Textarea label="Review comments" name="comments" maxLength={2000} required={decision === 'rejected'} />
       {error && <p role="alert" className="auth-notice" data-tone="error">{error}</p>}
@@ -65,7 +66,7 @@ function AnalysisResult({ result, onChanged }: { result: Analysis; onChanged: ()
       <dt>Model version</dt><dd>{result.model_version}</dd>
       <dt>Language</dt><dd>{formatLabel(result.language)}</dd>
       <dt>Model category</dt><dd>{formatLabel(result.category)}</dd>
-      <dt>Model severity</dt><dd>{result.severity}</dd>
+      <dt>Model severity</dt><dd>{formatLabel(result.severity)}</dd>
       <dt>Model confidence</dt><dd>{percentage.format(result.confidence)}</dd>
       {result.details?.characters_analyzed != null && <><dt>Characters assessed</dt><dd>{result.details.characters_analyzed}</dd></>}
       {result.details?.messages_analyzed != null && <><dt>Messages assessed</dt><dd>{result.details.messages_analyzed}</dd></>}
@@ -73,10 +74,10 @@ function AnalysisResult({ result, onChanged }: { result: Analysis; onChanged: ()
       {result.details?.ocr_confidence != null && <><dt>OCR confidence</dt><dd>{percentage.format(result.details.ocr_confidence)}</dd></>}
       {result.review_status !== 'pending' && <>
         <dt>Reviewed category</dt><dd>{result.effective_category ? formatLabel(result.effective_category) : 'Discarded'}</dd>
-        <dt>Reviewed severity</dt><dd>{result.effective_severity ?? 'Discarded'}</dd>
+        <dt>Reviewed severity</dt><dd>{result.effective_severity ? formatLabel(result.effective_severity) : 'Discarded'}</dd>
       </>}
     </dl>
-    {result.details?.truncated && <p>The backend analyzed a limited portion of the extracted text.</p>}
+    {result.details?.truncated && <p>Only part of the extracted text was analyzed.</p>}
     {result.details?.scores && <details><summary>Model-provided scores</summary>
       <dl className="case-details">{Object.entries(result.details.scores).map(([label, value]) => (
         <div key={label} className="investigation-stat"><dt>{formatLabel(label)}</dt><dd>{value}</dd></div>
@@ -87,7 +88,7 @@ function AnalysisResult({ result, onChanged }: { result: Analysis; onChanged: ()
     {result.reviews.length > 0 && <ol className="forensic-events" aria-label="Review history">{result.reviews.map(review => (
       <li key={review.id}>
         <strong>{formatLabel(review.decision)}</strong><time dateTime={review.created_at}>{formatCaseDate(review.created_at)}</time>
-        <p>Reviewer account {review.reviewer_id}</p>
+        <Reference label="Reviewer account" value={review.reviewer_id} />
         {(review.final_category || review.final_severity) && <p>{[review.final_category, review.final_severity].flatMap(value => value ? [formatLabel(value)] : []).join(' · ')}</p>}
         {review.comments && <p className="case-description">{review.comments}</p>}
       </li>
@@ -126,7 +127,7 @@ export function EvidenceAnalysis({ file, onChanged }: { file: EvidenceRecord; on
     setNotice('')
     const result = await submit((token, signal) => parseEvidence(token, file.id, signal), 'Parsing could not be confirmed. Check the evidence record before retrying.')
     if (result) {
-      setNotice(`Parser recorded ${result.message_count} messages and ${result.entity_count} entities. ${result.warnings.join(' ')}`.trim())
+      setNotice(`Extracted ${result.message_count} messages and ${result.entity_count} entities. ${result.warnings.join(' ')}`.trim())
       setRevision(value => value + 1)
       onChanged()
     }
@@ -137,14 +138,15 @@ export function EvidenceAnalysis({ file, onChanged }: { file: EvidenceRecord; on
       'Analysis could not be confirmed. Check stored results before retrying.', failure => {
         if (!(failure instanceof AuthApiError)) return
         if (failure.status === 503 || failure.status === 502) return 'OCR or classification service unavailable. No new analysis result was confirmed.'
-        if (failure.status === 422) return 'The backend could not find readable text to analyze.'
+        if (failure.status === 422) return 'No readable text was found for analysis.'
         if (failure.status === 409) return 'Analysis was blocked. Check evidence parsing and integrity.'
       })
     if (result) { setNotice('Analysis result stored.'); refresh() }
   }
 
   return <section className="case-form" aria-label="Forensic analysis">
-    <p>The bundled preview has no OCR or classification service. Analysis requests require a separately configured service.</p>
+    <h3>Evidence analysis</h3>
+    <p className="auth-notice">Text recognition and classification require a separate service, which is unavailable in the bundled preview. You can still review stored results.</p>
     <div className="investigation-actions" aria-busy={busy}>
       {supported && <Button size="small" variant="secondary" disabled={busy || file.integrity_status === 'tampered'}
         onClick={() => void parse()}>{file.parsed_metadata ? 'Parse again' : 'Parse evidence'}</Button>}

@@ -5,7 +5,7 @@
 
 .auth-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.88fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(1.5rem, 5vw, 5rem);
   max-inline-size: 67rem;
@@ -37,9 +37,12 @@
 
 .auth-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  box-shadow: var(--shadow-panel);
   justify-items: start;
   gap: var(--space-4);
-  padding: clamp(1.25rem, 4vw, 2.5rem);
+  padding: clamp(1rem, 3vw, 2.25rem);
   overflow-wrap: anywhere;
   animation: enter var(--duration-enter) var(--ease-out) both;
 }
@@ -76,7 +79,7 @@
 
 .auth-portals__options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: 1fr 1.45fr 1fr;
   gap: 0.2rem;
   padding: 0.25rem;
   border: 1px solid var(--border);
@@ -90,9 +93,11 @@
 }
 
 .auth-portals__option span {
-  display: grid;
+  display: flex;
+  justify-content: center;
+  gap: .375rem;
   min-block-size: 2.75rem;
-  place-items: center;
+  align-items: center;
   padding-inline: 0.15rem;
   border: 1px solid transparent;
   border-radius: calc(var(--radius-control) - 0.25rem);
@@ -109,13 +114,14 @@
   color: var(--foreground);
 }
 
-.auth-portals__option input:checked + span,
 .auth-portal-icon {
   border: 1px solid transparent;
   background: var(--gloss) padding-box, var(--border-gradient) border-box;
 }
 
 .auth-portals__option input:checked + span {
+  color: var(--on-primary);
+  background: var(--metal);
   box-shadow: 0 3px 9px rgb(0 0 0 / 16%);
 }
 
@@ -138,13 +144,16 @@
 }
 
 .auth-form-heading {
+  inline-size: 100%;
+  padding-block-end: var(--space-4);
+  border-block-end: 1px solid var(--border);
   animation: enter var(--duration-fast) var(--ease-out) both;
 }
 
 .auth-restricted {
   display: grid;
   inline-size: 100%;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .auth-form {
@@ -174,6 +183,8 @@
 }
 
 .auth-notice {
+  animation: enter var(--duration-fast) var(--ease-out);
+  overflow-wrap: anywhere;
   inline-size: 100%;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
@@ -183,12 +194,14 @@
 }
 
 .auth-notice[data-tone='error'] {
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
   border-color: color-mix(in srgb, var(--danger) 72%, var(--border));
   border-inline-start: 3px solid var(--danger);
   color: var(--danger);
 }
 
 .auth-notice[data-tone='success'] {
+  background: color-mix(in srgb, var(--success) 7%, var(--surface));
   border-inline-start: 3px solid var(--success);
   color: var(--success);
 }
@@ -214,4 +227,31 @@
   .auth-art {
     display: none;
   }
+}
+
+.auth-restricted h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 1.06rem;
+}
+.auth-restricted h2 svg { flex-shrink: 0; }
+.auth-form { animation: enter var(--duration-theme) var(--ease-out); }
+.auth-password__toggle { color: var(--muted); }
+.auth-password__toggle:hover { color: var(--foreground); }
+.auth-submit { min-block-size: 3rem; }
+.auth-switch { justify-self: center; }
+.auth-portals__option:not(:has(:checked)):hover span { background: var(--surface-hover); }
+
+@container (width < 22rem) {
+  .auth-portals__option svg { display: none; }
+  .auth-portals__option span { font-size: .8rem; }
+  .auth-panel h1 { font-size: 1.75rem; }
+}
+@container (width < 15rem) {
+  .auth-portals__options { grid-template-columns: 1fr; }
+}
+
+@media (min-width: 47.01rem) and (max-width: 58rem) {
+  .auth-layout { grid-template-columns: minmax(0, .78fr) minmax(0, 1fr); }
 }

@@ -124,7 +124,8 @@ export function AdminProfile({ user }: { user: CurrentUser }) {
           <legend className="sr-only">Profile and sign-in credentials</legend>
           <Input label="Full name" name="full_name" defaultValue={user.full_name} autoComplete="name" maxLength={150} required />
           <Input label="Email address" name="email" type="email" defaultValue={user.email} autoComplete="username" maxLength={255} required />
-          <div className="case-form" key={passwordFields}>
+          <div className="case-form profile-security" key={passwordFields}>
+            <h3>Sign-in security</h3>
             <PasswordField name="current_password" label="Current password" current description="Required to change your email or password." />
             <PasswordField name="new_password" label="New password" description="Leave blank to keep your password. Use at least 8 characters, with a letter and a number, up to 72 bytes." />
             <PasswordField name="confirm_password" label="Confirm new password" />

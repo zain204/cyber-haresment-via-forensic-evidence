@@ -31,6 +31,11 @@ const portals = {
 
 const roles = ['complainant', 'investigator', 'admin'] as const
 
+function PortalIcon({ role }: { role: UserRole }) {
+  const Icon = portals[role].Icon
+  return <Icon size={16} aria-hidden="true" />
+}
+
 function portalUrl(page: 'login' | 'register', role: UserRole) {
   return role === 'complainant' ? `/${page}` : `/${page}?portal=${role}`
 }
@@ -155,7 +160,7 @@ export function AuthPage({ registration = false }: { registration?: boolean }) {
             <label className="auth-portals__option" key={option}>
               <input className="sr-only" type="radio" name="auth-portal" value={option}
                 checked={role === option} onChange={() => selectRole(option)} />
-              <span>{portals[option].label}</span>
+              <span><PortalIcon role={option} />{portals[option].label}</span>
             </label>
           ))}
         </div>
@@ -168,10 +173,10 @@ export function AuthPage({ registration = false }: { registration?: boolean }) {
           : portal.summary}</p>
       </div>
       {!registration && location.state?.registered === true && (
-        <p className="auth-notice" role="status">Your account is ready. Sign in to continue.</p>
+        <p className="auth-notice" role="status" data-tone="success">Your account is ready. Sign in to continue.</p>
       )}
       {!registration && role === 'admin' && location.state?.adminCredentialsUpdated === true && (
-        <p className="auth-notice" role="status">Credentials updated. Sign in with your updated credentials.</p>
+        <p className="auth-notice" role="status" data-tone="success">Credentials updated. Sign in with your updated credentials.</p>
       )}
       {!registration && location.state?.signInRequired === true && (
         <p className="auth-notice" role="status">Sign in to access the workspace.</p>

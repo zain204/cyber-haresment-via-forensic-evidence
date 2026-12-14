@@ -1,4 +1,4 @@
-import { ArrowRight, LoaderCircle } from 'lucide-react'
+import { ArrowRight, LoaderCircle, LockKeyhole } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -67,7 +67,7 @@ export function AdminSetup({ busy, onBusyChange }: { busy: boolean; onBusyChange
   if (status !== 'available') return (
     <div className="auth-restricted">
       {status === 'closed' ? <>
-        <h2>Administrator Already Exists</h2>
+        <h2><LockKeyhole size={18} aria-hidden="true" /> Administrator Already Exists</h2>
         <p className="auth-notice">This system supports only one central administrator. Administrator registration is closed.</p>
       </> : <p className="auth-notice" role="status">{status === 'unconfigured'
         ? 'An authorized operator must configure the one-time setup key before registration is available.'

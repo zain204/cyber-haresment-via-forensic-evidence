@@ -50,9 +50,9 @@ export function CaseForm() {
       <Card className="case-panel">
         <form className="case-form" noValidate aria-busy={busy} onSubmit={event => void submitComplaint(event)}>
           <Input label="Complaint title" name="title" required error={validation.title} />
-          <Textarea label="Description" name="description" required error={validation.description} />
+          <Textarea label="Description" name="description" description="Describe what happened, where it happened, and how often. You can upload supporting files next." required error={validation.description} />
           <Input label="Account or identifier involved (optional)" name="accused_identifier" error={validation.accused} />
-          <Input label="Incident date and time (optional)" name="incident_date" type="datetime-local" error={validation.date} />
+          <Input label="Incident date and time (optional)" name="incident_date" type="datetime-local" description="Use your local time. Leave this blank if you are unsure." error={validation.date} />
           {error && <p className="auth-notice" data-tone="error" role="alert">{error}</p>}
           <div className="case-actions">
             <Button type="submit" disabled={busy}>{busy ? 'Submitting…' : 'Submit complaint'}</Button>

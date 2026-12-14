@@ -30,6 +30,7 @@ export function LandingHeader({ theme, onThemeChange }: LandingHeaderProps) {
         </nav>
         <div className="site-header__actions">
           <ThemeToggle theme={theme} onChange={onThemeChange} />
+          <a className="ui-button header-login" data-variant="secondary" href="/login">Login</a>
           <nav aria-label="Mobile navigation" className="site-nav-mobile">
             <DropdownMenu trigger={
               <Button variant="secondary" size="icon" aria-label="Open navigation">
@@ -41,6 +42,8 @@ export function LandingHeader({ theme, onThemeChange }: LandingHeaderProps) {
                   <a href={href}>{label}</a>
                 </DropdownItem>
               ))}
+              <DropdownItem asChild><a href="/login">Login</a></DropdownItem>
+              <DropdownItem asChild><a href="/register">Register</a></DropdownItem>
             </DropdownMenu>
           </nav>
         </div>

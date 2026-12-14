@@ -13,6 +13,7 @@ import { useCaseMutation, useCaseResource } from '../complainant/useCaseResource
 import { InvestigationEvidence } from '../investigator/InvestigationEvidence'
 import { CaseForensics } from '../forensics/CaseForensics'
 import { updateInvestigation } from '../investigator/investigation-api'
+import { Reference } from '../../components/ui/Reference'
 import { AdminAuditTable } from './AdminAudit'
 import { AdminPagination, AdminResult, adminPageSize } from './AdminControls'
 import { addAssignment, adminRoot, listAccounts, readAssignments, readAudit, removeAssignment } from './admin-api'
@@ -62,7 +63,7 @@ export function AdminCases() {
           <thead><tr><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Assignment</th><th scope="col">Updated</th></tr></thead>
           <tbody>{records.slice(current * adminPageSize, (current + 1) * adminPageSize).map(item => <tr key={item.id}>
             <td><Link className="auth-link" to={`${casesPath}/${item.id}`}>{item.title}</Link><small>{item.case_number}</small></td>
-            <td><Badge tone={caseStatusTones[item.status]}>{statuses[item.status]}</Badge></td><td>{priorities[item.priority]}</td><td><AssignmentBadge id={item.id} /></td>
+            <td><Badge tone={caseStatusTones[item.status]}>{statuses[item.status]}</Badge></td><td><span className="case-priority" data-priority={item.priority}>{priorities[item.priority]}</span></td><td><AssignmentBadge id={item.id} /></td>
             <td>{formatCaseDate(item.updated_at)}</td>
           </tr>)}</tbody>
         </Table>
@@ -190,8 +191,10 @@ function Assignments({ record, version, onChanged }: { record: CaseRecord; versi
         {assignments.length > 0 && <Table caption="Current and previous assignments">
           <thead><tr><th scope="col">Investigator</th><th scope="col">Assignment</th><th scope="col">Assigned</th><th scope="col">Actions</th></tr></thead>
           <tbody>{assignments.map(item => <tr key={item.id}>
-            <td><Link className="auth-link" to={`${adminRoot}/users/${item.investigator_id}`}>{names.get(item.investigator_id) ?? item.investigator_id}</Link>
-              {item.assigned_by && <small>By {names.get(item.assigned_by) ?? item.assigned_by}</small>}</td>
+            <td><Link className="auth-link" to={`${adminRoot}/users/${item.investigator_id}`}>{names.get(item.investigator_id) ?? 'View investigator'}</Link>
+              {item.assigned_by && (names.has(item.assigned_by)
+                ? <small>By {names.get(item.assigned_by)}</small>
+                : <Reference label="Assigned by" value={item.assigned_by} />)}</td>
             <td><Badge>{item.is_active ? 'Active' : 'Removed'}</Badge></td><td>{formatCaseDate(item.assigned_at)}</td>
             <td>{item.is_active && <div className="investigation-actions">
               {open && eligible.length > 0 && <AssignmentDialog id={record.id} eligible={eligible} previous={item} mode="replace" onChanged={change} onUncertain={uncertain} />}
@@ -204,12 +207,12 @@ function Assignments({ record, version, onChanged }: { record: CaseRecord; versi
   </Card>
 }
 
-function CaseActivity({ id, version }: { id: string; version: number }) {
+function CaseActivity({ id, version, caseNumber }: { id: string; version: number; caseNumber: string }) {
   const load = useCallback((token: string, signal: AbortSignal) => readAudit(token, signal,
     new URLSearchParams({ resource_type: 'case', resource_id: id, limit: '8' })), [id])
   const resource = useCaseResource(load, version)
   return <Card className="case-panel"><h2>Recent case activity</h2>
-    <AdminResult resource={resource} label="case activity">{data => <AdminAuditTable records={data.items} caseFields />}</AdminResult>
+    <AdminResult resource={resource} label="case activity">{data => <AdminAuditTable records={data.items} caseNumber={caseNumber} />}</AdminResult>
   </Card>
 }
 
@@ -227,8 +230,8 @@ export function AdminCaseDetails({ id }: { id: string }) {
       {notice && <p className="auth-notice" role="status">{notice}</p>}
       <Card className="case-panel"><h2>Complaint details</h2><p className="case-description">{record.description}</p>
         <dl className="case-details">
-          <dt>Status</dt><dd>{statuses[record.status]}</dd><dt>Priority</dt><dd>{priorities[record.priority]}</dd>
-          <dt>Complainant</dt><dd><Link className="auth-link" to={`${adminRoot}/users/${record.complainant_id}`}>{record.complainant_id}</Link></dd>
+          <dt>Status</dt><dd><Badge tone={caseStatusTones[record.status]}>{statuses[record.status]}</Badge></dd><dt>Priority</dt><dd><span className="case-priority" data-priority={record.priority}>{priorities[record.priority]}</span></dd>
+          <dt>Complainant</dt><dd><Link className="auth-link" to={`${adminRoot}/users/${record.complainant_id}`}>View complainant account</Link></dd>
           <dt>Submitted</dt><dd>{formatCaseDate(record.created_at)}</dd><dt>Updated</dt><dd>{formatCaseDate(record.updated_at)}</dd>
           {record.accused_identifier && <><dt>Account or identifier involved</dt><dd>{record.accused_identifier}</dd></>}
           {record.incident_date && <><dt>Incident date</dt><dd>{formatCaseDate(record.incident_date)}</dd></>}
@@ -236,7 +239,7 @@ export function AdminCaseDetails({ id }: { id: string }) {
         </dl>
       </Card>
       <Assignments record={record} version={version} onChanged={refresh} />
-      <CaseActivity id={id} version={version} />
+      <CaseActivity caseNumber={record.case_number} id={id} version={version} />
       <InvestigationEvidence evidence={evidence} onChanged={refresh} />
       <CaseForensics id={id} revision={version} evidenceCount={evidence.length} />
     </>}</AdminResult>

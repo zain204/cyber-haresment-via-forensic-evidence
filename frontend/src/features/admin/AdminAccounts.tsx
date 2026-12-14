@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { Reference } from '../../components/ui/Reference'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/Feedback'
 import { Input, Select } from '../../components/ui/Fields'
@@ -131,7 +132,7 @@ export function AdminAccounts({ investigators = false }: { investigators?: boole
           <thead><tr><th scope="col">Account</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Registered</th></tr></thead>
           <tbody>{matches.slice(current * adminPageSize, (current + 1) * adminPageSize).map(user => (
             <tr key={user.id}><td><Link className="auth-link" to={`${base}/${user.id}`}>{user.full_name}</Link><small>{user.email}</small></td>
-              <td>{roles[user.role]}</td><td><Badge>{user.is_active ? 'Active' : 'Inactive'}</Badge></td>
+              <td>{roles[user.role]}</td><td><Badge tone={user.is_active ? 'success' : 'neutral'}>{user.is_active ? 'Active' : 'Inactive'}</Badge></td>
               <td>{formatCaseDate(user.created_at)}</td></tr>
           ))}</tbody>
         </Table>
@@ -192,7 +193,7 @@ export function AdminAccountDetails({ id, current, investigators }: { id: string
         </header>
         {notice && <p className="auth-notice" role="status">{notice}</p>}
         <Card className="case-panel"><h2>Account information</h2>
-          <dl className="case-details"><dt>Account ID</dt><dd>{user.id}</dd><dt>Email</dt><dd>{user.email}</dd>
+          <dl className="case-details"><dt>Account ID</dt><dd><Reference value={user.id} /></dd><dt>Email</dt><dd>{user.email}</dd>
             <dt>Phone</dt><dd>{user.phone || 'Not provided'}</dd><dt>Role</dt><dd>{roles[user.role]}</dd>
             <dt>Account status</dt><dd>{user.is_active ? 'Active' : 'Inactive'}</dd>
             <dt>Registered</dt><dd>{formatCaseDate(user.created_at)}</dd></dl>

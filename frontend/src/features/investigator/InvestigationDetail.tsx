@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { Reference } from '../../components/ui/Reference'
 import { Button } from '../../components/ui/Button'
 import { ErrorState, LoadingIndicator } from '../../components/ui/Feedback'
 import { Select } from '../../components/ui/Fields'
+import { timelineTitle } from '../labels'
 import { Badge, Card } from '../../components/ui/Surfaces'
 import { AuthApiError } from '../auth/auth-api'
 import { EvidenceForm } from '../complainant/EvidenceForm'
@@ -42,7 +44,7 @@ function ProgressForm({ record, onSaved, onStale }: { record: CaseRecord; onSave
       failure => {
         if (!(failure instanceof AuthApiError)) return
         if (failure.status === 403 || failure.status === 404) onStale()
-        if (failure.status === 400) return 'The server rejected this transition. Refresh the case to review its current status.'
+        if (failure.status === 400) return 'This status change is unavailable. Refresh the case to review its current status.'
       })
     if (result) onSaved()
   }
@@ -88,11 +90,11 @@ function Activity({ id, revision }: { id: string; revision: number }) {
         ? <ErrorState title="Case activity unavailable" description={result.error}
           action={<Button onClick={result.unauthorized ? retrySession : reload}>Retry activity</Button>} />
         : <>
-          <p>{result.data.truncated ? 'The server limit applies to this activity summary.' : 'Recent system events for this case.'}</p>
+          <p>{result.data.truncated ? 'Only a selection of recent events is shown.' : 'Recent system events for this case.'}</p>
           {result.data.events.length > 0
             ? <ol className="case-activity">{result.data.events.map(event => (
               <li key={`${event.event_type}-${event.reference_id}`}>
-                <span>{event.title}</span><time dateTime={event.occurred_at}>{formatCaseDate(event.occurred_at)}</time>
+                <span>{timelineTitle(event)}</span><time dateTime={event.occurred_at}>{formatCaseDate(event.occurred_at)}</time>
               </li>
             ))}</ol>
             : <p>No activity is recorded.</p>}
@@ -129,8 +131,8 @@ export function InvestigationDetail({ id }: { id: string }) {
         <h2>Complaint details</h2>
         <p className="case-description">{record.description}</p>
         <dl className="case-details">
-          <dt>Complainant account ID</dt><dd>{record.complainant_id}</dd>
-          <dt>Priority</dt><dd>{priorities[record.priority]}</dd>
+          <dt>Complainant account ID</dt><dd><Reference value={record.complainant_id} /></dd>
+          <dt>Priority</dt><dd><span className="case-priority" data-priority={record.priority}>{priorities[record.priority]}</span></dd>
           <dt>Submitted</dt><dd>{formatCaseDate(record.created_at)}</dd>
           <dt>Last updated</dt><dd>{formatCaseDate(record.updated_at)}</dd>
           {record.incident_date && <><dt>Incident date</dt><dd>{formatCaseDate(record.incident_date)}</dd></>}

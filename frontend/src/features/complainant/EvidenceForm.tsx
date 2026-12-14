@@ -59,10 +59,10 @@ export function EvidenceForm({ id, onUploaded, submissionDetails = false }: {
   return (
     <Card className="case-panel">
       <h2>Upload evidence</h2>
-      <p>Only add files relevant to this case.</p>
+      <p>Choose an original file relevant to this case. Upload each file separately.</p>
       <form className="case-form" aria-busy={busy} onSubmit={event => void upload(event)}>
         <Input label="Evidence file" type="file" name="file" accept={evidenceAccept} error={fileError}
-          description="PNG, JPEG, WebP, EML, TXT, ZIP, or PDF. Up to 25 MB." />
+          description="PNG, JPEG, WebP, EML, TXT, ZIP, or PDF. Maximum file size: 25 MiB." />
         <Select label="Source platform" name="source_platform" defaultValue="" required>
           <option value="" disabled>Select a platform</option>
           {Object.entries(platforms).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

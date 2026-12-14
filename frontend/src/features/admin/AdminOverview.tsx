@@ -1,3 +1,4 @@
+import { CheckCircle2, Clock3, Fingerprint, FolderOpen, ScanSearch, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
@@ -13,15 +14,15 @@ const loadRecent = (token: string, signal: AbortSignal) => readAudit(token, sign
 const total = (counts: Record<string, number>) => Object.values(counts).reduce((sum, value) => sum + value, 0)
 
 function Distribution({ title, labels, values }: { title: string; labels: Record<string, string>; values: Record<string, number> }) {
-  const ceiling = Math.max(1, ...Object.values(values))
+  const count = total(values)
   return (
     <Card className="case-panel admin-chart">
-      <h2>{title}</h2>
+      <h2>{title}<span>{count}</span></h2>
       <dl>
         {Object.entries(labels).map(([key, label]) => (
           <div key={key}>
             <dt>{label}</dt>
-            <dd><meter aria-hidden="true" max={ceiling} value={values[key] ?? 0} /><span>{values[key] ?? 0}</span></dd>
+            <dd><meter aria-hidden="true" max={Math.max(1, count)} value={values[key] ?? 0} /><span>{values[key] ?? 0}</span></dd>
           </div>
         ))}
       </dl>
@@ -43,14 +44,16 @@ export function AdminOverview({ name }: { name: string }) {
     </header>
     <AdminResult resource={stats} label="system statistics">{data => <>
       <div className="case-stat-grid" aria-label="System statistics">
-        {[
-          ['Registered users', data.users_active + data.users_inactive],
-          ['Submitted cases', total(data.cases_by_status)],
-          ['Pending', data.cases_by_status.submitted ?? 0],
-          ['Under investigation', data.cases_by_status.under_investigation ?? 0],
-          ['Resolved or closed', (data.cases_by_status.resolved ?? 0) + (data.cases_by_status.closed ?? 0)],
-          ['Evidence files', data.evidence_total],
-        ].map(([label, value]) => <Card className="case-stat" key={label}><span>{label}</span><strong>{value}</strong></Card>)}
+        {([
+          ['Registered users', data.users_active + data.users_inactive, UsersRound],
+          ['Submitted cases', total(data.cases_by_status), FolderOpen],
+          ['Pending', data.cases_by_status.submitted ?? 0, Clock3],
+          ['Under investigation', data.cases_by_status.under_investigation ?? 0, ScanSearch],
+          ['Resolved or closed', (data.cases_by_status.resolved ?? 0) + (data.cases_by_status.closed ?? 0), CheckCircle2],
+          ['Evidence files', data.evidence_total, Fingerprint],
+        ] as const).map(([label, value, Icon]) => <Card className="case-stat" key={label}>
+          <Icon size={19} aria-hidden="true" /><span>{label}</span><strong>{value}</strong>
+        </Card>)}
       </div>
       <div className="admin-chart-grid">
         <Distribution title="Accounts by role" labels={roles} values={data.users_by_role} />
